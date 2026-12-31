@@ -91,7 +91,8 @@ class _WordFormState extends State<WordForm> {
   }
 
   /// A word box, with its on-screen keyboard underneath when open.
-  Widget _wordField(TextEditingController controller, String lang, bool focus) {
+  Widget _wordField(TextEditingController controller, String lang, bool focus,
+      {Widget? below}) {
     final open = _keyboard == lang;
     return Column(children: [
       TextFormField(
@@ -114,6 +115,8 @@ class _WordFormState extends State<WordForm> {
         ),
         validator: (v) => splitWords(v ?? '').isEmpty ? 'Enter at least one word' : null,
       ),
+      // Above the keyboard, which would otherwise push it out of sight.
+      if (below != null) ...[const SizedBox(height: 16), below],
       if (keyboards.containsKey(lang))
         KeyboardHint(
           name: languageOf(lang).name,
@@ -138,21 +141,24 @@ class _WordFormState extends State<WordForm> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    _wordField(_source, widget.from, !widget.focusOutput),
+                    _wordField(
+                      _source,
+                      widget.from,
+                      !widget.focusOutput,
+                      below: !_fromSinhala
+                          ? null
+                          : TextFormField(
+                              controller: _singlish,
+                              decoration: const InputDecoration(
+                                labelText: 'Singlish (optional)',
+                                helperText: 'Sinhala in English letters, for example: watura',
+                                helperMaxLines: 2,
+                              ),
+                            ),
+                    ),
                     const SizedBox(height: 16),
                     _wordField(_target, widget.to, widget.focusOutput),
                     const SizedBox(height: 16),
-                    if (_fromSinhala) ...[
-                      TextFormField(
-                        controller: _singlish,
-                        decoration: const InputDecoration(
-                          labelText: 'Singlish (optional)',
-                          helperText: 'Sinhala in English letters, for example: watura',
-                          helperMaxLines: 2,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
                     DropdownButtonFormField<String>(
                       initialValue: _pos,
                       decoration: const InputDecoration(labelText: 'Word type'),

@@ -262,6 +262,11 @@ void main() {
         ),
       ));
       expect(find.text('Singlish (optional)', skipOffstage: false), expected, reason: from);
+      if (from == 'si') {
+        // It sits above the keyboard, so it can be seen without scrolling.
+        expect(tester.getTopLeft(find.text('Singlish (optional)')).dy,
+            lessThan(tester.getTopLeft(find.widgetWithText(OutlinedButton, 'ක')).dy));
+      }
     }
   });
 
