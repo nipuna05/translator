@@ -1,0 +1,132 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:translator/main.dart';
+import 'package:translator/models/entry.dart';
+import 'package:translator/screens/download_screen.dart';
+import 'package:translator/services/dictionary.dart';
+import 'package:translator/services/online.dart';
+
+class FakeOnline implements OnlineTranslator {
+  int calls = 0;
+  bool offline = false;
+
+  @override
+  Future<List<Entry>> lookup(String text, String from, String to) async {
+    calls++;
+    if (offline) throw OnlineException('No internet connection.');
+    return [
+      Entry(origin: Origin.online, words: {from: [text], to: ['result']}),
+    ];
+  }
+}
+
+void main() {
+  final builtin = File('assets/dictionary.json').readAsStringSync();
+  late FakeOnline online;
+  late Dictionary dictionary;
+
+  Future<Dictionary> open() => Dictionary.open(builtin, online: online);
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    online = FakeOnline();
+    dictionary = await open();
+  });
+
+  test('built-in words translate both ways without the internet', () async {
+    final english = await dictionary.translate('වතුර', 'si', 'en');
+    expect(english.first.wordsFor('en'), ['water']);
+    expect(english.first.pos, 'noun');
+    final sinhala = await dictionary.translate(' Water. ', 'en', 'si');
+    expect(sinhala.first.wordsFor('si'), ['වතුර', 'ජලය']);
+    expect((await dictionary.translate('ජලය', 'si', 'ta')).first.wordsFor('ta').first, 'தண்ணீர்');
+    expect(online.calls, 0);
+  });
+
+  test('invisible joiners do not stop a Sinhala match', () {
+    expect(dictionary.findLocal('ප්රශ්නය', 'si', 'en'), isNotEmpty);
+  });
+
+  test('a missing word is fetched once, then works offline after restart', () async {
+    await dictionary.translate('zebra', 'en', 'si');
+    online.offline = true;
+    final again = await (await open()).translate('zebra', 'en', 'si');
+    expect(again.first.wordsFor('si'), ['result']);
+    expect(online.calls, 1);
+  });
+
+  test('a missing word while offline reports the problem', () {
+    online.offline = true;
+    expect(dictionary.translate('zebra', 'en', 'si'), throwsA(isA<OnlineException>()));
+  });
+
+  test('user words come first, can be edited, deleted and restored', () async {
+    final entry = Entry(words: {'en': ['water'], 'si': ['දිය']});
+    await dictionary.saveUserWord(entry);
+    expect(dictionary.findLocal('water', 'en', 'si').first.wordsFor('si'), ['දිය']);
+    expect((await open()).userWords, hasLength(1));
+
+    final backup = dictionary.exportUserWords();
+    await dictionary.deleteUserWord(entry.id);
+    expect(dictionary.userWords, isEmpty);
+    expect(await dictionary.importUserWords(backup), 1);
+    expect(await dictionary.importUserWords(backup), 1);
+    expect(dictionary.userWords, hasLength(1));
+  });
+
+  test('a bad import changes nothing', () async {
+    await expectLater(dictionary.importUserWords('not json'), throwsFormatException);
+    expect(dictionary.userWords, isEmpty);
+  });
+
+  test('online answers drop echoes and weak matches', () {
+    final body = {
+      'responseData': {'translatedText': 'ජලය'},
+      'matches': [
+        {'segment': 'water', 'translation': 'වතුර', 'match': 0.98},
+        {'segment': 'water', 'translation': 'water', 'match': 1},
+        {'segment': 'water tank', 'translation': 'ටැංකිය', 'match': 0.99},
+        {'segment': 'water', 'translation': '', 'match': 1},
+      ],
+    };
+    expect(FreeOnlineTranslator.parseTranslations(body, 'water'), ['ජලය', 'වතුර']);
+  });
+
+  testWidgets('typing a Sinhala word and pressing Generate shows English', (tester) async {
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField), 'වතුර');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('water'), findsOneWidget);
+    expect(find.text('noun'), findsOneWidget);
+  });
+
+  testWidgets('a translation can be added from the output button', (tester) async {
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField), 'අලුත් වචනයක්');
+    await tester.pump();
+    await tester.tap(find.text('Add English translation'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'English'), 'a new word');
+    await tester.tap(find.text('Save on this device'));
+    await tester.pumpAndSettle();
+    expect(find.text('a new word'), findsOneWidget);
+    expect(find.text('My word'), findsOneWidget);
+  });
+
+  testWidgets('choosing a platform changes the download', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: DownloadScreen()));
+    expect(find.text('Download for Android'), findsOneWidget);
+    await tester.tap(find.text('Windows'));
+    await tester.pump();
+    expect(find.text('Download for Windows'), findsOneWidget);
+    await tester.tap(find.text('iPhone / iPad'));
+    await tester.pump();
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.textContaining('Add to Home Screen'), findsOneWidget);
+  });
+}

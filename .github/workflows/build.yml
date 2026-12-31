@@ -1,0 +1,112 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.6 }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: web
+            os: ubuntu-latest
+            command: flutter build web --release --base-href /translator/
+            output: build/web
+          - name: android
+            os: ubuntu-latest
+            command: flutter build apk --release --build-number=${{ github.run_number }}
+            output: build/app/outputs/flutter-apk/app-release.apk
+          - name: windows
+            os: windows-latest
+            command: flutter build windows --release
+            output: build/windows/x64/runner/Release
+          # Unsigned: installing on an iPhone needs an Apple Developer account.
+          - name: ios-unsigned
+            os: macos-latest
+            command: flutter build ios --release --no-codesign
+            output: build/ios/iphoneos
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        if: matrix.name == 'android'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.6 }
+      - name: Android signing key
+        if: matrix.name == 'android'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/translator.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=translator\nkeyPassword=%s\n' \
+              "$RUNNER_TEMP/translator.jks" "$PASSWORD" "$PASSWORD" > android/key.properties
+          fi
+      - run: flutter pub get
+      - run: ${{ matrix.command }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: translator-${{ matrix.name }}
+          path: ${{ matrix.output }}
+
+  # Puts the web app on GitHub Pages.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: translator-web, path: site }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  # Publishes the installable files the web page links to.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: in }
+      - name: Package
+        run: |
+          mkdir out
+          cp in/translator-android/app-release.apk out/translator-android.apk
+          (cd in/translator-windows && zip -qr ../../out/translator-windows.zip .)
+          (cd in/translator-web && zip -qr ../../out/translator-web.zip .)
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v1.0.${{ github.run_number }}" out/*
+          --repo "${{ github.repository }}" --target "${{ github.sha }}"
+          --title "Translator 1.0.${{ github.run_number }}" --latest
+          --notes "Web app: https://nipuna05.github.io/translator/"

@@ -1,0 +1,64 @@
+/// Where an entry came from. Also the order of trust when showing results.
+enum Origin { user, builtin, online }
+
+/// One meaning, written in any number of languages.
+///
+/// `words[lang]` lists the words for this meaning: the first is the main one,
+/// the rest are synonyms. Because an entry is a meaning rather than a pair,
+/// it can be translated in any direction.
+class Entry {
+  Entry({
+    required this.words,
+    this.pos = '',
+    this.examples = const {},
+    this.origin = Origin.user,
+    String? id,
+  }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
+
+  final String id;
+  final String pos;
+  final Map<String, List<String>> words;
+  final Map<String, String> examples;
+  final Origin origin;
+
+  List<String> wordsFor(String lang) => words[lang] ?? const [];
+
+  bool matches(String lang, String query) =>
+      wordsFor(lang).any((w) => normalize(w) == query);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'pos': pos,
+        'words': words,
+        if (examples.isNotEmpty) 'examples': examples,
+      };
+
+  factory Entry.fromJson(Map<String, dynamic> json, Origin origin) => Entry(
+        id: json['id'] as String?,
+        pos: json['pos'] as String? ?? '',
+        origin: origin,
+        words: (json['words'] as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, List<String>.from(v as List)),
+        ),
+        examples: Map<String, String>.from(json['examples'] as Map? ?? const {}),
+      );
+}
+
+/// Makes typed text comparable: case, extra spaces, end punctuation and the
+/// invisible joiners that Sinhala keyboards insert differently.
+String normalize(String text) => text
+    .toLowerCase()
+    .replaceAll(RegExp('[\u200B-\u200D\uFEFF]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim()
+    .replaceAll(RegExp(r'[.!?,;:]+$'), '')
+    .trim();
+
+/// Splits "a, b, c" typed by a user into separate words, without repeats.
+List<String> splitWords(String text) {
+  final seen = <String>{};
+  return [
+    for (final part in text.split(RegExp(r'[,;|\n]')))
+      if (part.trim().isNotEmpty && seen.add(normalize(part))) part.trim(),
+  ];
+}

@@ -1,0 +1,72 @@
+# Translator
+
+Translates words and short phrases between 23 languages, with a focus on
+Sinhala, English and Tamil. One Flutter codebase for web, mobile web,
+Android, iOS and Windows.
+
+## Use it
+
+- **Web app:** https://nipuna05.github.io/translator/
+- **Android:** [download APK](https://github.com/nipuna05/translator/releases/latest/download/translator-android.apk)
+- **Windows:** [download ZIP](https://github.com/nipuna05/translator/releases/latest/download/translator-windows.zip), unzip, run `translator.exe`
+- **iPhone / iPad:** open the web app in Safari, Share, Add to Home Screen
+
+## What it does
+
+- Choose the input and output language, type, press **Generate**.
+- Shows the translation, synonyms, word type (noun, verb …) and an example
+  where one is known.
+- Add your own words from the input side or the output side, and correct any
+  result.
+- Keeps a directory inside the app. The internet is used only for words it
+  does not have, and the answer is saved for next time.
+- Export and import your words to move them between devices.
+
+## Where an answer comes from
+
+1. Your own words
+2. Built-in dictionary (`assets/dictionary.json`, 167 English–Sinhala–Tamil entries)
+3. Answers saved from earlier online lookups (the latest 500)
+4. Online: [MyMemory](https://mymemory.translated.net) for the translation and
+   [dictionaryapi.dev](https://dictionaryapi.dev) for English word details
+
+Words looked up online are sent to those two services, so do not type private
+text. The free MyMemory service has a daily limit and its Sinhala answers can
+be wrong, which is why online results are marked "please check".
+
+The web version needs the internet to open. Installed apps work offline.
+
+## Run
+
+```sh
+flutter pub get
+flutter run -d chrome          # web
+flutter run -d <android-id>    # Android
+flutter run -d windows         # Windows
+flutter test
+```
+
+## Build
+
+GitHub Actions tests and builds on every push to `main`, deploys the web app
+to GitHub Pages and publishes a release with the Android and Windows files.
+The unsigned iOS build is kept in the run's **Artifacts**.
+
+Android releases are signed with a key held in the repository secrets
+`ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of it:
+an APK signed with a different key will not update an installed app.
+
+| Platform | Command | Note |
+| --- | --- | --- |
+| Web | `flutter build web --release` | Host `build/web` on any static host |
+| Android | `flutter build apk --release` | Uses `android/key.properties` if present, else the debug key |
+| Windows | `flutter build windows --release` | Needs Developer Mode and the "Desktop development with C++" workload |
+| iOS | `flutter build ios --release` | Needs a Mac, and an Apple Developer account to install |
+
+## Adding built-in words
+
+Add a row to `assets/dictionary.json`; `|` separates synonyms, main word first:
+
+```json
+{"p":"noun","en":"water","si":"වතුර|ජලය","ta":"தண்ணீர்|நீர்"}
+```
