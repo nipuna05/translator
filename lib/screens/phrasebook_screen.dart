@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/language.dart';
+import '../models/lookup.dart';
 import '../models/phrasebook.dart';
 import '../models/pronunciation.dart';
 import '../services/dictionary.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/listen_button.dart';
+import '../widgets/report_dialog.dart';
 
 /// Ready-made word lists by topic, taken from the built-in words.
 class PhrasebookScreen extends StatefulWidget {
@@ -96,8 +98,24 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
                             'Say: ${pronunciation(entry, _to)}',
                           if (_from != _to) entry.wordsFor(_from).first,
                         ].join('\n')),
-                        trailing: ListenButton(
-                            text: entry.wordsFor(_to).first, lang: _to),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            tooltip: 'Report wrong',
+                            icon: const Icon(Icons.flag_outlined),
+                            onPressed: () => showReportDialog(
+                              context,
+                              Lookup(
+                                from: _from,
+                                to: _to,
+                                source: entry.wordsFor(_from).first,
+                                target: entry.wordsFor(_to).first,
+                              ),
+                              online: false,
+                            ),
+                          ),
+                          ListenButton(
+                              text: entry.wordsFor(_to).first, lang: _to),
+                        ]),
                       ),
                     ),
                 ],

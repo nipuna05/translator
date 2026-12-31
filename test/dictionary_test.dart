@@ -142,6 +142,11 @@ void main() {
     expect(find.text('water'), findsOneWidget);
     expect(find.text('වතුර'), findsOneWidget);
     expect(find.text('hello'), findsNothing);
+    await tester.tap(find.byTooltip('Report wrong').first);
+    await tester.pumpAndSettle();
+    expect(find.text('මට බඩගිනියි → I am hungry'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
     expect(online.calls, 0);
   });
 

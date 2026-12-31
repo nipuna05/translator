@@ -30,7 +30,7 @@ Android, iOS and Windows.
 - The same works for every language with its own letters: an optional box
   takes English letters, so `arigatou` finds ありがとう.
 - When there is no exact word, shows the closest ones.
-- **Report wrong** on a result opens a filled-in GitHub issue, or copies the
+- **Report wrong** on a result or a phrasebook line opens a filled-in GitHub issue, or copies the
   report.
 - **History and favourites**: the last 50 translations, and a star to keep any of them.
 - A **Phrasebook** with Everyday, Travel, Hospital, Food and Shopping lists, offline.
