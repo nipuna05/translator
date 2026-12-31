@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:translator/main.dart';
 import 'package:translator/models/entry.dart';
 import 'package:translator/models/language.dart';
+import 'package:translator/models/lookup.dart';
 import 'package:translator/models/phrasebook.dart';
 import 'package:translator/models/pronunciation.dart';
 import 'package:translator/models/word_check.dart';
@@ -140,6 +141,43 @@ void main() {
     expect(find.text('වතුර'), findsOneWidget);
     expect(find.text('hello'), findsNothing);
     expect(online.calls, 0);
+  });
+
+  test('history keeps the newest once, and favourites survive a restart', () async {
+    const water = Lookup(from: 'si', to: 'en', source: 'වතුර', target: 'water');
+    const rice = Lookup(from: 'si', to: 'en', source: 'බත්', target: 'rice');
+    await dictionary.addHistory(water);
+    await dictionary.addHistory(rice);
+    await dictionary.addHistory(water);
+    await dictionary.toggleFavourite(rice);
+    final again = await open();
+    expect(again.history.map((i) => i.target), ['water', 'rice']);
+    expect(again.favourites.single.target, 'rice');
+    await again.toggleFavourite(rice);
+    await again.clearHistory();
+    expect((await open()).favourites, isEmpty);
+    expect((await open()).history, isEmpty);
+  });
+
+  testWidgets('a translation can be starred and reopened', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField).first, 'වතුර');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add to favourites'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove from favourites'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History and favourites'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('වතුර → water'));
+    await tester.pumpAndSettle();
+    expect(find.text('water'), findsOneWidget);
+    expect(dictionary.history, hasLength(1));
   });
 
   testWidgets('typing Singlish shows the English word', (tester) async {

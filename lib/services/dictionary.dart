@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/entry.dart';
+import '../models/lookup.dart';
 import '../models/pronunciation.dart';
 import '../models/singlish.dart';
 import '../models/word_check.dart';
@@ -16,18 +17,25 @@ class Dictionary extends ChangeNotifier {
   Dictionary._(this._prefs, this._builtin, this._online) {
     _user = _load(_userKey, Origin.user);
     _cache = _load(_cacheKey, Origin.online);
+    _history = _loadLookups(_historyKey);
+    _favourites = _loadLookups(_favouritesKey);
   }
 
   static const _userKey = 'user_words';
   // Raise the number to drop answers saved by an older, worse lookup.
   static const _cacheKey = 'online_cache_2';
   static const _cacheLimit = 500;
+  static const _historyKey = 'history';
+  static const _favouritesKey = 'favourites';
+  static const _historyLimit = 50;
 
   final SharedPreferences _prefs;
   final List<Entry> _builtin;
   final OnlineTranslator _online;
   late List<Entry> _user;
   late List<Entry> _cache;
+  late List<Lookup> _history;
+  late List<Lookup> _favourites;
 
   static Future<Dictionary> open(String builtinJson, {OnlineTranslator? online}) async {
     return Dictionary._(
@@ -240,6 +248,47 @@ class Dictionary extends ChangeNotifier {
     await _save(_userKey, _user);
     notifyListeners();
     return incoming.length;
+  }
+
+  /// Newest first.
+  List<Lookup> get history => List.unmodifiable(_history);
+  List<Lookup> get favourites => List.unmodifiable(_favourites);
+
+  bool isFavourite(Lookup item) => _favourites.any((f) => f.key == item.key);
+
+  Future<void> addHistory(Lookup item) async {
+    _history = [item, ..._history.where((h) => h.key != item.key)]
+        .take(_historyLimit)
+        .toList();
+    await _saveLookups(_historyKey, _history);
+  }
+
+  Future<void> clearHistory() async {
+    _history = [];
+    await _saveLookups(_historyKey, _history);
+  }
+
+  Future<void> toggleFavourite(Lookup item) async {
+    _favourites = isFavourite(item)
+        ? _favourites.where((f) => f.key != item.key).toList()
+        : [item, ..._favourites];
+    await _saveLookups(_favouritesKey, _favourites);
+  }
+
+  List<Lookup> _loadLookups(String key) {
+    try {
+      return [
+        for (final row in jsonDecode(_prefs.getString(key) ?? '[]') as List)
+          Lookup.fromJson(row as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveLookups(String key, List<Lookup> items) async {
+    notifyListeners();
+    await _prefs.setString(key, jsonEncode([for (final i in items) i.toJson()]));
   }
 
   List<Entry> _load(String key, Origin origin) {

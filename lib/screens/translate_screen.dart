@@ -7,6 +7,7 @@ import '../widgets/listen_button.dart';
 import '../widgets/script_keyboard.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
+import '../models/lookup.dart';
 import '../models/pronunciation.dart';
 import '../models/singlish.dart';
 import '../models/word_check.dart';
@@ -15,6 +16,7 @@ import '../services/online.dart';
 import 'download_screen.dart';
 import 'my_words_screen.dart';
 import 'phrasebook_screen.dart';
+import 'saved_screen.dart';
 import 'word_form.dart';
 
 class TranslateScreen extends StatefulWidget {
@@ -99,11 +101,48 @@ class _TranslateScreenState extends State<TranslateScreen> {
       message = '${e.message} This word is not saved in the app yet.';
     }
     if (!mounted || request != _request) return;
+    // A near miss is a guess, so it is not kept.
+    final best = results.firstOrNull;
+    if (best != null &&
+        (best.origin == Origin.online ||
+            widget.dictionary.isExact(best, text, _from))) {
+      widget.dictionary.addHistory(_lookupOf(best));
+    }
     setState(() {
       _busy = false;
       _results = results;
       _message = message;
     });
+  }
+
+  /// What history and favourites keep for a result.
+  Lookup _lookupOf(Entry entry) {
+    final typed = _typed;
+    return Lookup(
+      from: _from,
+      to: _to,
+      // Singlish and near matches keep the word that was found.
+      source: entry.matches(_from, normalize(typed))
+          ? typed
+          : entry.wordsFor(_from).firstOrNull ?? typed,
+      target: entry.wordsFor(_to).first,
+    );
+  }
+
+  Future<void> _openSaved() async {
+    final item = await Navigator.of(context).push<Lookup>(MaterialPageRoute(
+      builder: (_) => SavedScreen(dictionary: widget.dictionary),
+    ));
+    if (!mounted) return;
+    if (item == null) {
+      setState(() {});
+      return;
+    }
+    _from = item.from;
+    _to = item.to;
+    _input.text = item.source;
+    _latin.clear();
+    await _generate();
   }
 
   void _swap() {
@@ -332,6 +371,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
                       onPressed: () => _addWord(focusOutput: true),
                     ),
                     OutlinedButton.icon(
+                      icon: const Icon(Icons.history),
+                      label: const Text('History and favourites'),
+                      onPressed: _openSaved,
+                    ),
+                    OutlinedButton.icon(
                       icon: const Icon(Icons.auto_stories),
                       label: const Text('Phrasebook'),
                       onPressed: () => Navigator.of(context).push(
@@ -364,6 +408,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
                         : entry.wordsFor(_from).firstOrNull,
                     from: _from,
                     to: _to,
+                    favourite: widget.dictionary.isFavourite(_lookupOf(entry)),
+                    onFavourite: () async {
+                      final saving =
+                          widget.dictionary.toggleFavourite(_lookupOf(entry));
+                      setState(() {});
+                      await saving;
+                    },
                     // A built-in word is copied, so it gets a new id when saved.
                     onEdit: () => _addWord(
                       focusOutput: true,
@@ -394,6 +445,8 @@ class _ResultCard extends StatelessWidget {
     required this.from,
     required this.to,
     required this.onEdit,
+    required this.favourite,
+    required this.onFavourite,
   });
 
   final Entry entry;
@@ -401,6 +454,8 @@ class _ResultCard extends StatelessWidget {
   final String from;
   final String to;
   final VoidCallback onEdit;
+  final bool favourite;
+  final VoidCallback onFavourite;
 
   @override
   Widget build(BuildContext context) {
@@ -429,6 +484,11 @@ class _ResultCard extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: SelectableText(target.first, style: theme.textTheme.headlineMedium),
+              ),
+              IconButton(
+                tooltip: favourite ? 'Remove from favourites' : 'Add to favourites',
+                icon: Icon(favourite ? Icons.star : Icons.star_border),
+                onPressed: onFavourite,
               ),
               ListenButton(text: target.first, lang: to),
             ]),
