@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +15,7 @@ import 'package:translator/models/language.dart';
 import 'package:translator/models/lookup.dart';
 import 'package:translator/models/phrasebook.dart';
 import 'package:translator/models/pronunciation.dart';
+import 'package:translator/models/report.dart';
 import 'package:translator/models/word_check.dart';
 import 'package:translator/screens/download_screen.dart';
 import 'package:translator/screens/word_form.dart';
@@ -178,6 +180,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('water'), findsOneWidget);
     expect(dictionary.history, hasLength(1));
+  });
+
+  test('a report link carries the word and the correction', () {
+    const item = Lookup(from: 'si', to: 'en', source: 'වතුර', target: 'water');
+    final uri = reportUri(item, online: false, correction: 'aqua & ice');
+    expect(uri.host, 'github.com');
+    expect(uri.path, '/nipuna05/translator/issues/new');
+    expect(uri.queryParameters['title'], 'Wrong translation: වතුර → water');
+    expect(uri.queryParameters['body'], contains('Should be: aqua & ice'));
+  });
+
+  testWidgets('a wrong translation can be reported by copying', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    String? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField).first, 'වතුර');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Report wrong'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'What should it be? (optional)'), 'liquid');
+    await tester.tap(find.text('Copy report'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('Should be: liquid'));
+    expect(find.text('Report wrong translation'), findsNothing);
   });
 
   testWidgets('typing Singlish shows the English word', (tester) async {

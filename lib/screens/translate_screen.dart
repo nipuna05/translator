@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../widgets/backdrop.dart';
 import '../widgets/listen_button.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/script_keyboard.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
@@ -415,6 +416,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
                       setState(() {});
                       await saving;
                     },
+                    // The user's own words are theirs to edit, not to report.
+                    onReport: entry.origin == Origin.user
+                        ? null
+                        : () => showReportDialog(context, _lookupOf(entry),
+                            online: entry.origin == Origin.online),
                     // A built-in word is copied, so it gets a new id when saved.
                     onEdit: () => _addWord(
                       focusOutput: true,
@@ -447,6 +453,7 @@ class _ResultCard extends StatelessWidget {
     required this.onEdit,
     required this.favourite,
     required this.onFavourite,
+    required this.onReport,
   });
 
   final Entry entry;
@@ -456,6 +463,7 @@ class _ResultCard extends StatelessWidget {
   final VoidCallback onEdit;
   final bool favourite;
   final VoidCallback onFavourite;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -516,7 +524,13 @@ class _ResultCard extends StatelessWidget {
               Text('“$example”', style: const TextStyle(fontStyle: FontStyle.italic)),
             ],
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Wrap(alignment: WrapAlignment.end, children: [
+              if (onReport != null)
+                TextButton.icon(
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('Report wrong'),
+                  onPressed: onReport,
+                ),
               TextButton.icon(
                 icon: const Icon(Icons.copy),
                 label: const Text('Copy'),
