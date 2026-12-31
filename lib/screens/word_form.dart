@@ -105,7 +105,7 @@ class _WordFormState extends State<WordForm> {
                         controller: _singlish,
                         decoration: const InputDecoration(
                           labelText: 'Singlish (optional)',
-                          helperText: 'Sinhala in English letters, for example: wathura',
+                          helperText: 'Sinhala in English letters, for example: watura',
                           helperMaxLines: 2,
                         ),
                       ),

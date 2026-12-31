@@ -47,6 +47,31 @@ void main() {
     expect(online.calls, 0);
   });
 
+  test('Singlish spellings translate without the internet', () async {
+    for (final typed in ['Watura ', 'wathura', 'vathuraa']) {
+      final found = await dictionary.translate(typed, 'si', 'en');
+      expect(found.first.wordsFor('en'), ['water'], reason: typed);
+    }
+    expect(online.calls, 0);
+  });
+
+  test('a near miss gives the closest word', () async {
+    final singlish = await dictionary.translate('watur', 'si', 'en');
+    expect(singlish.first.wordsFor('en'), ['water']);
+    expect(dictionary.isExact(singlish.first, 'watur', 'si'), isFalse);
+    online.offline = true;
+    final typo = await dictionary.translate('watr', 'en', 'si');
+    expect(typo.first.wordsFor('si').first, 'වතුර');
+  });
+
+  testWidgets('typing Singlish shows the English word', (tester) async {
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField), 'Watura');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('water'), findsOneWidget);
+  });
+
   test('invisible joiners do not stop a Sinhala match', () {
     expect(dictionary.findLocal('ප්රශ්නය', 'si', 'en'), isNotEmpty);
   });
@@ -118,7 +143,7 @@ void main() {
     expect(find.text('My word'), findsOneWidget);
   });
 
-  testWidgets('Singlish is saved with a word but not used to translate', (tester) async {
+  testWidgets('Singlish saved with a word finds it again', (tester) async {
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
     await tester.enterText(find.byType(TextField), 'දිය');
     await tester.pump();
@@ -131,7 +156,7 @@ void main() {
     await tester.tap(find.text('Save on this device'));
     await tester.pumpAndSettle();
     expect((await open()).userWords.single.singlish, 'diya');
-    expect(dictionary.findLocal('diya', 'si', 'en'), isEmpty);
+    expect(dictionary.findLocal('diya', 'si', 'en').first.wordsFor('en'), ['liquid']);
   });
 
   testWidgets('choosing a platform changes the download', (tester) async {

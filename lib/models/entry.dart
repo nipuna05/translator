@@ -19,7 +19,7 @@ class Entry {
   final String id;
   final String pos;
 
-  /// Sinhala written in English letters. A note only: never used to translate.
+  /// Sinhala written in English letters. Typed by the user, and matched like a spelling.
   final String singlish;
   final Map<String, List<String>> words;
   final Map<String, String> examples;

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/entry.dart';
+import '../models/singlish.dart';
 import 'online.dart';
 
 /// The directory kept inside the app: built-in words, the user's own words
@@ -51,28 +52,78 @@ class Dictionary extends ChangeNotifier {
   int get builtinCount => _builtin.length;
   int get cacheCount => _cache.length;
 
+  Iterable<Entry> get _all => [..._user, ..._builtin, ..._cache];
+
+  static bool _isSinglish(String text, String from) => from == 'si' && isLatin(text);
+
+  /// Whether the entry has exactly this word, in its own script or in Singlish.
+  bool isExact(Entry entry, String text, String from) {
+    if (entry.matches(from, normalize(text))) return true;
+    if (!_isSinglish(text, from)) return false;
+    final key = soundKey(text);
+    return key.isNotEmpty &&
+        (soundKey(entry.singlish) == key ||
+            entry.wordsFor(from).any((w) => soundKey(romanize(w)) == key));
+  }
+
   /// Looks only inside the app. The user's own words come first.
   List<Entry> findLocal(String text, String from, String to) {
-    final query = normalize(text);
-    if (query.isEmpty) return const [];
-    bool hit(Entry e) => e.matches(from, query) && e.wordsFor(to).isNotEmpty;
+    if (normalize(text).isEmpty) return const [];
+    bool hit(Entry e) => e.wordsFor(to).isNotEmpty && isExact(e, text, from);
     final own = _user.where(hit).toList();
     final shipped = _builtin.where(hit).toList();
     if (own.isNotEmpty || shipped.isNotEmpty) return [...own, ...shipped];
     return _cache.where(hit).toList();
   }
 
+  /// The closest words in the app, for when there is no exact one.
+  List<Entry> findSimilar(String text, String from, String to, {int limit = 3}) {
+    final singlish = _isSinglish(text, from);
+    String form(String word) => singlish ? soundKey(word) : normalize(word);
+    final query = form(text);
+    if (query.length < 3) return const [];
+    final allowed = query.length > 5 ? 2 : 1;
+    final found = <(int, Entry)>[];
+    for (final entry in _all) {
+      if (entry.wordsFor(to).isEmpty) continue;
+      var best = allowed + 1;
+      for (final word in [
+        for (final w in entry.wordsFor(from)) singlish ? romanize(w) : w,
+        if (singlish && entry.singlish.isNotEmpty) entry.singlish,
+      ]) {
+        final distance = editDistance(query, form(word));
+        if (distance < best) best = distance;
+      }
+      if (best <= allowed) found.add((best, entry));
+    }
+    // Stable by distance, so the user's words stay first among equals.
+    return [
+      for (var d = 0; d <= allowed; d++)
+        for (final (distance, entry) in found)
+          if (distance == d) entry,
+    ].take(limit).toList();
+  }
+
   /// Local first; goes online only for a word the app does not have, then
-  /// keeps the answer so the next time works offline.
+  /// keeps the answer so the next time works offline. When there is no exact
+  /// answer, the closest words in the app are returned instead.
   Future<List<Entry>> translate(String text, String from, String to) async {
     final local = findLocal(text, from, to);
     if (local.isNotEmpty) return local;
-    final found = await _online.lookup(text.trim(), from, to);
-    if (found.isNotEmpty) {
-      _cache = [...found, ..._cache].take(_cacheLimit).toList();
-      await _save(_cacheKey, _cache);
-      notifyListeners();
+    // The online service does not read Singlish.
+    if (_isSinglish(text, from)) return findSimilar(text, from, to);
+    final List<Entry> found;
+    try {
+      found = await _online.lookup(text.trim(), from, to);
+    } on OnlineException {
+      final similar = findSimilar(text, from, to);
+      if (similar.isEmpty) rethrow;
+      return similar;
     }
+    if (found.isEmpty) return findSimilar(text, from, to);
+    _cache = [...found, ..._cache].take(_cacheLimit).toList();
+    await _save(_cacheKey, _cache);
+    notifyListeners();
     return found;
   }
 
@@ -80,10 +131,14 @@ class Dictionary extends ChangeNotifier {
   List<String> suggest(String text, String from, {int limit = 6}) {
     final query = normalize(text);
     if (query.isEmpty) return const [];
+    final key = _isSinglish(text, from) ? soundKey(text) : '';
     final found = <String>{};
-    for (final entry in [..._user, ..._builtin, ..._cache]) {
+    for (final entry in _all) {
       for (final word in entry.wordsFor(from)) {
-        if (normalize(word).startsWith(query)) found.add(word);
+        if (normalize(word).startsWith(query) ||
+            (key.length > 1 && soundKey(romanize(word)).startsWith(key))) {
+          found.add(word);
+        }
         if (found.length >= limit) return found.toList();
       }
     }

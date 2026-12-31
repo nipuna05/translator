@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../models/entry.dart';
 import '../models/language.dart';
+import '../models/singlish.dart';
 import '../services/dictionary.dart';
 import '../services/online.dart';
 import 'download_screen.dart';
@@ -59,7 +60,16 @@ class _TranslateScreenState extends State<TranslateScreen> {
     String? message;
     try {
       results = await widget.dictionary.translate(text, _from, _to);
-      if (results.isEmpty) message = 'No translation found. You can add it yourself.';
+      if (results.isEmpty) {
+        message = _from == 'si' && isLatin(text)
+            ? 'This Singlish word is not in the app yet. Type it in Sinhala '
+                'letters to search online, or add it yourself.'
+            : 'No translation found. You can add it yourself.';
+      } else if (!widget.dictionary.isExact(results.first, text, _from)) {
+        if (results.first.origin != Origin.online) {
+          message = 'No exact word found. These are the closest ones.';
+        }
+      }
     } on OnlineException catch (e) {
       message = '${e.message} This word is not saved in the app yet.';
     }
@@ -182,6 +192,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     labelText: 'Word or short phrase in ${languageOf(_from).name}',
+                    helperText: _from == 'si' ? 'Sinhala letters or Singlish, e.g. watura' : null,
                     suffixIcon: _input.text.isEmpty
                         ? null
                         : IconButton(
@@ -242,6 +253,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
                 for (final entry in _results)
                   _ResultCard(
                     entry: entry,
+                    // Singlish and near matches show which word was found.
+                    matched: entry.matches(_from, normalize(_input.text))
+                        ? null
+                        : entry.wordsFor(_from).firstOrNull,
                     from: _from,
                     to: _to,
                     // A built-in word is copied, so it gets a new id when saved.
@@ -269,12 +284,14 @@ class _TranslateScreenState extends State<TranslateScreen> {
 class _ResultCard extends StatelessWidget {
   const _ResultCard({
     required this.entry,
+    required this.matched,
     required this.from,
     required this.to,
     required this.onEdit,
   });
 
   final Entry entry;
+  final String? matched;
   final String from;
   final String to;
   final VoidCallback onEdit;
@@ -301,6 +318,7 @@ class _ResultCard extends StatelessWidget {
               Chip(label: Text(badge)),
             ]),
             const SizedBox(height: 8),
+            if (matched != null) Text(matched!, style: theme.textTheme.titleMedium),
             SelectableText(target.first, style: theme.textTheme.headlineMedium),
             if (target.length > 1) ...[
               const SizedBox(height: 8),
