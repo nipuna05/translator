@@ -182,6 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('water'), findsOneWidget);
     expect(find.text('noun'), findsOneWidget);
+    expect(find.textContaining('English voice to be installed'), findsOneWidget);
   });
 
   testWidgets('a translation can be added from the output button', (tester) async {

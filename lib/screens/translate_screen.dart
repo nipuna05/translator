@@ -363,7 +363,8 @@ class _ResultCard extends StatelessWidget {
                   final messenger = ScaffoldMessenger.of(context);
                   if (!await speak(target.first, to)) {
                     messenger.showSnackBar(SnackBar(
-                      content: Text('This device has no ${languageOf(to).name} voice.'),
+                      content: Text('This device has no ${languageOf(to).name} voice. '
+                          'Add one in your device\'s speech settings.'),
                     ));
                   }
                 },
@@ -377,6 +378,12 @@ class _ResultCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text('Synonyms: ${target.skip(1).join(', ')}'),
             ],
+            const SizedBox(height: 4),
+            Text(
+              'Listen needs the ${languageOf(to).name} voice to be installed '
+              'on your device.',
+              style: theme.textTheme.bodySmall,
+            ),
             if (source.length > 1) ...[
               const SizedBox(height: 4),
               Text('${languageOf(from).name}: ${source.join(', ')}',

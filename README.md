@@ -15,7 +15,8 @@ Android, iOS and Windows.
 
 - Choose the input and output language, type, press **Generate**.
 - A **Listen** button and the pronunciation in English letters for the main
-  word. The voice comes from the device, so some languages may not have one.
+  word. The voice comes from the device: a language can be heard only if its voice
+  is installed there.
 - Shows the translation, synonyms, word type (noun, verb …) and an example
   where one is known.
 - On-screen keyboard (the keyboard icon in the box, or the link under it) for Sinhala, Tamil and
