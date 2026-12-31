@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
 import '../services/dictionary.dart';
+import '../widgets/script_keyboard.dart';
 
 /// Adds or edits one of the user's words. Both the source and the output side
 /// take several words separated by commas: the first is the main one.
@@ -36,6 +37,10 @@ class _WordFormState extends State<WordForm> {
       TextEditingController(text: widget.entry.examples[widget.to] ?? '');
   late final _singlish = TextEditingController(text: widget.entry.singlish);
   late String _pos = widget.entry.pos;
+
+  /// The on-screen keyboard for the "From" language, when it has one.
+  late bool _keyboard = _hasKeyboard && !widget.focusOutput;
+  bool get _hasKeyboard => keyboards.containsKey(widget.from);
 
   bool get _hasSinhala => widget.from == 'si' || widget.to == 'si';
 
@@ -72,11 +77,16 @@ class _WordFormState extends State<WordForm> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  Widget _wordField(TextEditingController controller, String lang, bool focus) =>
+  Widget _wordField(TextEditingController controller, String lang, bool focus,
+          {bool onScreen = false, Widget? toggle}) =>
       TextFormField(
         controller: controller,
         autofocus: focus,
+        // Keeps the phone's own keyboard away while ours is open.
+        keyboardType: onScreen ? TextInputType.none : TextInputType.text,
+        showCursor: true,
         decoration: InputDecoration(
+          suffixIcon: toggle,
           labelText: languageOf(lang).label,
           helperText: 'Main word first, then synonyms, separated by commas',
           helperMaxLines: 2,
@@ -96,7 +106,25 @@ class _WordFormState extends State<WordForm> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    _wordField(_source, widget.from, !widget.focusOutput),
+                    _wordField(
+                      _source,
+                      widget.from,
+                      !widget.focusOutput,
+                      onScreen: _keyboard,
+                      toggle: !_hasKeyboard
+                          ? null
+                          : IconButton(
+                              tooltip: _keyboard
+                                  ? 'Hide keyboard'
+                                  : '${languageOf(widget.from).name} keyboard',
+                              icon: Icon(_keyboard ? Icons.keyboard_hide : Icons.keyboard),
+                              onPressed: () => setState(() => _keyboard = !_keyboard),
+                            ),
+                    ),
+                    if (_keyboard) ...[
+                      const SizedBox(height: 8),
+                      ScriptKeyboard(lang: widget.from, controller: _source),
+                    ],
                     const SizedBox(height: 16),
                     _wordField(_target, widget.to, widget.focusOutput),
                     const SizedBox(height: 16),

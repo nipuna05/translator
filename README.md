@@ -16,6 +16,8 @@ Android, iOS and Windows.
 - Choose the input and output language, type, press **Generate**.
 - Shows the translation, synonyms, word type (noun, verb …) and an example
   where one is known.
+- On-screen keyboard in the Add word form for Sinhala, Tamil and other scripts
+  (the "From" language).
 - Add your own words from the input side or the output side, and correct any
   result.
 - Type Sinhala in English letters (Singlish): `watura` gives *water*. You can

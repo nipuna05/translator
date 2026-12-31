@@ -159,6 +159,22 @@ void main() {
     expect(dictionary.findLocal('diya', 'si', 'en').first.wordsFor('en'), ['liquid']);
   });
 
+  testWidgets('a word can be typed with the Sinhala keyboard', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.tap(find.text('Add Sinhala word'));
+    await tester.pumpAndSettle();
+    for (final key in ['ග', 'ස']) {
+      await tester.tap(find.widgetWithText(OutlinedButton, key));
+    }
+    await tester.tap(find.widgetWithText(OutlinedButton, '◌්'));
+    await tester.tap(find.byIcon(Icons.backspace_outlined));
+    await tester.pump();
+    expect(find.text('ගස'), findsOneWidget);
+  });
+
   testWidgets('choosing a platform changes the download', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: DownloadScreen()));
     expect(find.text('Download for Android'), findsOneWidget);
