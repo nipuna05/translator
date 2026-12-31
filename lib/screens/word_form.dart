@@ -34,7 +34,10 @@ class _WordFormState extends State<WordForm> {
   late final _target = _controller(widget.to);
   late final _example =
       TextEditingController(text: widget.entry.examples[widget.to] ?? '');
+  late final _singlish = TextEditingController(text: widget.entry.singlish);
   late String _pos = widget.entry.pos;
+
+  bool get _hasSinhala => widget.from == 'si' || widget.to == 'si';
 
   TextEditingController _controller(String lang) =>
       TextEditingController(text: widget.entry.wordsFor(lang).join(', '));
@@ -44,6 +47,7 @@ class _WordFormState extends State<WordForm> {
     _source.dispose();
     _target.dispose();
     _example.dispose();
+    _singlish.dispose();
     super.dispose();
   }
 
@@ -56,6 +60,7 @@ class _WordFormState extends State<WordForm> {
     await widget.dictionary.saveUserWord(Entry(
       id: old.id,
       pos: _pos,
+      singlish: _singlish.text.trim(),
       examples: examples,
       // Keeps the other languages of a copied or edited entry.
       words: {
@@ -95,6 +100,17 @@ class _WordFormState extends State<WordForm> {
                     const SizedBox(height: 16),
                     _wordField(_target, widget.to, widget.focusOutput),
                     const SizedBox(height: 16),
+                    if (_hasSinhala) ...[
+                      TextFormField(
+                        controller: _singlish,
+                        decoration: const InputDecoration(
+                          labelText: 'Singlish (optional)',
+                          helperText: 'Sinhala in English letters, for example: wathura',
+                          helperMaxLines: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     DropdownButtonFormField<String>(
                       initialValue: _pos,
                       decoration: const InputDecoration(labelText: 'Word type'),

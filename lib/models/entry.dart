@@ -10,6 +10,7 @@ class Entry {
   Entry({
     required this.words,
     this.pos = '',
+    this.singlish = '',
     this.examples = const {},
     this.origin = Origin.user,
     String? id,
@@ -17,6 +18,9 @@ class Entry {
 
   final String id;
   final String pos;
+
+  /// Sinhala written in English letters. A note only: never used to translate.
+  final String singlish;
   final Map<String, List<String>> words;
   final Map<String, String> examples;
   final Origin origin;
@@ -29,6 +33,7 @@ class Entry {
   Map<String, dynamic> toJson() => {
         'id': id,
         'pos': pos,
+        if (singlish.isNotEmpty) 'singlish': singlish,
         'words': words,
         if (examples.isNotEmpty) 'examples': examples,
       };
@@ -36,6 +41,7 @@ class Entry {
   factory Entry.fromJson(Map<String, dynamic> json, Origin origin) => Entry(
         id: json['id'] as String?,
         pos: json['pos'] as String? ?? '',
+        singlish: json['singlish'] as String? ?? '',
         origin: origin,
         words: (json['words'] as Map<String, dynamic>).map(
           (k, v) => MapEntry(k, List<String>.from(v as List)),

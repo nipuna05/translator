@@ -115,6 +115,7 @@ class _MyWordsScreenState extends State<MyWordsScreen> {
                               subtitle: Text([
                                 e.words.keys.map((k) => languageOf(k).name).join(' / '),
                                 if (e.pos.isNotEmpty) e.pos,
+                                if (e.singlish.isNotEmpty) e.singlish,
                               ].join(' · ')),
                               onTap: () => _edit(e),
                               trailing: IconButton(

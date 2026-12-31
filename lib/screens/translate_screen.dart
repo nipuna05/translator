@@ -251,6 +251,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           ? entry
                           : Entry(
                               pos: entry.pos,
+                              singlish: entry.singlish,
                               words: entry.words,
                               examples: entry.examples,
                             ),

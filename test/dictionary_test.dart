@@ -118,6 +118,22 @@ void main() {
     expect(find.text('My word'), findsOneWidget);
   });
 
+  testWidgets('Singlish is saved with a word but not used to translate', (tester) async {
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField), 'දිය');
+    await tester.pump();
+    await tester.tap(find.text('Add English translation'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'English'), 'liquid');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Singlish (optional)'), 'diya');
+    await tester.ensureVisible(find.text('Save on this device'));
+    await tester.tap(find.text('Save on this device'));
+    await tester.pumpAndSettle();
+    expect((await open()).userWords.single.singlish, 'diya');
+    expect(dictionary.findLocal('diya', 'si', 'en'), isEmpty);
+  });
+
   testWidgets('choosing a platform changes the download', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: DownloadScreen()));
     expect(find.text('Download for Android'), findsOneWidget);

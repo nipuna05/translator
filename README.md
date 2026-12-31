@@ -18,6 +18,7 @@ Android, iOS and Windows.
   where one is known.
 - Add your own words from the input side or the output side, and correct any
   result.
+- An optional Singlish note on words you add. It is not used to translate.
 - Keeps a directory inside the app. The internet is used only for words it
   does not have, and the answer is saved for next time.
 - Export and import your words to move them between devices.
