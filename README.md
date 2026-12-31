@@ -30,6 +30,7 @@ Android, iOS and Windows.
 - The same works for every language with its own letters: an optional box
   takes English letters, so `arigatou` finds ありがとう.
 - When there is no exact word, shows the closest ones.
+- A **Phrasebook** with Everyday, Travel, Hospital, Food and Shopping lists, offline.
 - Keeps a directory inside the app. The internet is used only for words it
   does not have, and the answer is saved for next time.
 - Export and import your words to move them between devices.

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:translator/main.dart';
 import 'package:translator/models/entry.dart';
 import 'package:translator/models/language.dart';
+import 'package:translator/models/phrasebook.dart';
 import 'package:translator/models/pronunciation.dart';
 import 'package:translator/models/word_check.dart';
 import 'package:translator/screens/download_screen.dart';
@@ -103,6 +104,31 @@ void main() {
     expect(found.single.wordsFor('en'), ['Giraffe']);
     expect(found.single.examples, isEmpty);
     expect(found.single.pos, 'noun');
+  });
+
+  test('every phrasebook word is built in', () {
+    for (final topic in phrasebook) {
+      for (final word in topic.words) {
+        expect(dictionary.builtinFor(word, 'en', 'en'), isNotEmpty,
+            reason: '${topic.name}: $word');
+      }
+    }
+  });
+
+  testWidgets('the phrasebook lists a topic in the chosen languages', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.tap(find.text('Phrasebook'));
+    await tester.pumpAndSettle();
+    expect(find.text('hello'), findsOneWidget);
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    expect(find.text('water'), findsOneWidget);
+    expect(find.text('වතුර'), findsOneWidget);
+    expect(find.text('hello'), findsNothing);
+    expect(online.calls, 0);
   });
 
   testWidgets('typing Singlish shows the English word', (tester) async {

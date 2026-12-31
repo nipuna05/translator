@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/backdrop.dart';
+import '../widgets/listen_button.dart';
 import '../widgets/script_keyboard.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
@@ -11,9 +12,9 @@ import '../models/singlish.dart';
 import '../models/word_check.dart';
 import '../services/dictionary.dart';
 import '../services/online.dart';
-import '../services/speech.dart';
 import 'download_screen.dart';
 import 'my_words_screen.dart';
+import 'phrasebook_screen.dart';
 import 'word_form.dart';
 
 class TranslateScreen extends StatefulWidget {
@@ -330,6 +331,19 @@ class _TranslateScreenState extends State<TranslateScreen> {
                       label: Text('Add ${languageOf(_to).name} translation'),
                       onPressed: () => _addWord(focusOutput: true),
                     ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.auto_stories),
+                      label: const Text('Phrasebook'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PhrasebookScreen(
+                            dictionary: widget.dictionary,
+                            from: _from,
+                            to: _to,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -416,19 +430,7 @@ class _ResultCard extends StatelessWidget {
               Expanded(
                 child: SelectableText(target.first, style: theme.textTheme.headlineMedium),
               ),
-              IconButton.filledTonal(
-                tooltip: 'Listen',
-                icon: const Icon(Icons.volume_up),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  if (!await speak(target.first, to)) {
-                    messenger.showSnackBar(SnackBar(
-                      content: Text('This device has no ${languageOf(to).name} voice. '
-                          'Add one in your device\'s speech settings.'),
-                    ));
-                  }
-                },
-              ),
+              ListenButton(text: target.first, lang: to),
             ]),
             if (said.isNotEmpty)
               Text('Say: $said',
