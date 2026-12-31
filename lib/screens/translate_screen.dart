@@ -60,7 +60,16 @@ class _TranslateScreenState extends State<TranslateScreen> {
       return;
     }
     final request = _request;
-    setState(() => _busy = true);
+    // A word that is not stored takes a moment, so say what is happening.
+    final searching = widget.dictionary.findLocal(text, _from, _to).isEmpty &&
+        !(_from == 'si' && isLatin(text));
+    setState(() {
+      _busy = true;
+      if (searching) {
+        _message = 'This word is not saved in the app yet. '
+            'I am finding it online, please wait…';
+      }
+    });
     var results = <Entry>[];
     String? message;
     try {
@@ -338,7 +347,7 @@ class _ResultCard extends StatelessWidget {
     final badge = switch (entry.origin) {
       Origin.user => 'My word',
       Origin.builtin => 'In app',
-      Origin.online => 'Online · please check',
+      Origin.online => 'Found online · please check',
     };
     return Card(
       child: Padding(

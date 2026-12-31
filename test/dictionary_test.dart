@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,9 +21,13 @@ class FakeOnline implements OnlineTranslator {
   int calls = 0;
   bool offline = false;
 
+  /// Set to hold an answer back, like a slow connection.
+  Completer<void>? gate;
+
   @override
   Future<List<Entry>> lookup(String text, String from, String to) async {
     calls++;
+    await gate?.future;
     if (offline) throw OnlineException('No internet connection.');
     return [
       Entry(origin: Origin.online, words: {from: [text], to: ['result']}),
@@ -269,6 +274,19 @@ void main() {
             lessThan(tester.getTopLeft(find.widgetWithText(OutlinedButton, 'ක')).dy));
       }
     }
+  });
+
+  testWidgets('a word that is not stored shows a waiting message', (tester) async {
+    online.gate = Completer<void>();
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField), 'ජිරාෆ්');
+    await tester.tap(find.text('Generate'));
+    await tester.pump();
+    expect(find.textContaining('please wait'), findsOneWidget);
+    online.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('please wait'), findsNothing);
+    expect(find.text('Found online · please check'), findsOneWidget);
   });
 
   testWidgets('choosing a platform changes the download', (tester) async {
