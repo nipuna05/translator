@@ -107,7 +107,7 @@ void main() {
 
   testWidgets('typing Singlish shows the English word', (tester) async {
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.enterText(find.byType(TextField), 'Watura');
+    await tester.enterText(find.byType(TextField).first, 'Watura');
     await tester.tap(find.text('Generate'));
     await tester.pumpAndSettle();
     expect(find.text('water'), findsOneWidget);
@@ -183,7 +183,7 @@ void main() {
 
   testWidgets('typing a Sinhala word and pressing Generate shows English', (tester) async {
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.enterText(find.byType(TextField), 'වතුර');
+    await tester.enterText(find.byType(TextField).first, 'වතුර');
     await tester.tap(find.text('Generate'));
     await tester.pumpAndSettle();
     expect(find.text('water'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
 
   testWidgets('a translation can be added from the output button', (tester) async {
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.enterText(find.byType(TextField), 'අලුත් වචනයක්');
+    await tester.enterText(find.byType(TextField).first, 'අලුත් වචනයක්');
     await tester.pump();
     await tester.tap(find.text('Add English translation'));
     await tester.pumpAndSettle();
@@ -206,7 +206,7 @@ void main() {
 
   testWidgets('Singlish saved with a word finds it again', (tester) async {
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.enterText(find.byType(TextField), 'දිය');
+    await tester.enterText(find.byType(TextField).first, 'දිය');
     await tester.pump();
     await tester.tap(find.text('Add English translation'));
     await tester.pumpAndSettle();
@@ -280,7 +280,7 @@ void main() {
   testWidgets('a word that is not stored shows a waiting message', (tester) async {
     online.gate = Completer<void>();
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.enterText(find.byType(TextField), 'ජිරාෆ්');
+    await tester.enterText(find.byType(TextField).first, 'ජිරාෆ්');
     await tester.tap(find.text('Generate'));
     await tester.pump();
     expect(find.textContaining('please wait'), findsOneWidget);
@@ -340,6 +340,41 @@ void main() {
     await tester.tap(find.text('Save on this device'));
     await tester.pumpAndSettle();
     expect(dictionary.userWords.single.wordsFor('en'), ['liquid', 'fluid']);
+  });
+
+  test('words typed by their sound are found', () async {
+    for (final (typed, from) in [
+      ('Arigatho', 'ja'),
+      ('arigatou', 'ja'),
+      ('xiexie', 'zh-CN'),
+    ]) {
+      final found = await dictionary.translate(typed, from, 'en');
+      expect(found.first.wordsFor('en').first, 'thank you', reason: typed);
+    }
+    expect(online.calls, 0);
+  });
+
+  testWidgets('the English-letters box translates Japanese', (tester) async {
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    expect(find.text('Or type it in English letters (optional)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Swap languages'));
+    await tester.pump();
+    // English has no need for the box.
+    expect(find.text('Or type it in English letters (optional)'), findsNothing);
+
+    await tester.pumpWidget(TranslatorApp(key: UniqueKey(), dictionary: dictionary));
+    await tester.tap(find.text('Sinhala · සිංහල'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Japanese · 日本語').last, 100,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Japanese · 日本語').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Or type it in English letters (optional)'),
+        'arigatou');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('thank you'), findsOneWidget);
   });
 
   testWidgets('choosing a platform changes the download', (tester) async {

@@ -21,6 +21,9 @@ const _scripts = {
   'ru': ['Cyrl'],
 };
 
+/// Whether a language is written in English (Latin) letters.
+bool usesLatinLetters(String lang) => !_scripts.containsKey(lang);
+
 final _letter = RegExp(r'\p{L}', unicode: true);
 
 /// What is wrong with the words typed for [lang], or null when they are fine.

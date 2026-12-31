@@ -1,4 +1,4 @@
-/// Matching for Sinhala typed in English letters, and for near misses.
+/// Matching for words typed in English letters, and for near misses.
 library;
 
 const _vowels = {
@@ -49,13 +49,25 @@ String romanize(String sinhala) {
   return out.toString();
 }
 
+/// Drops the accents of romaji and pinyin: arigatō → arigato.
+String plainLetters(String text) {
+  const accents = {
+    'a': 'āáǎà', 'e': 'ēéěè', 'i': 'īíǐì', 'o': 'ōóǒò', 'u': 'ūúǔùüǖǘǚǜ',
+  };
+  var plain = text.toLowerCase();
+  accents.forEach((letter, marked) {
+    plain = plain.replaceAll(RegExp('[$marked]'), letter);
+  });
+  return plain;
+}
+
 /// Removes the differences between the ways people spell the same sound,
 /// so that watura, wathura and vathuraa all compare equal.
 String soundKey(String latin) {
-  var key = latin.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+  var key = plainLetters(latin).replaceAll(RegExp('[^a-z]'), '');
   const same = {
     'th': 't', 'dh': 'd', 'sh': 's', 'ch': 'c', 'kh': 'k', 'gh': 'g',
-    'bh': 'b', 'ph': 'f', 'ae': 'a', 'v': 'w',
+    'bh': 'b', 'ph': 'f', 'ae': 'a', 'ou': 'o', 'v': 'w',
   };
   same.forEach((from, to) => key = key.replaceAll(from, to));
   return key.replaceAllMapped(RegExp(r'(.)\1+'), (m) => m[1]!);

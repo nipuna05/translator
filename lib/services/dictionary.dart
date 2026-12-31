@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/entry.dart';
+import '../models/pronunciation.dart';
 import '../models/singlish.dart';
+import '../models/word_check.dart';
 import 'online.dart';
 
 /// The directory kept inside the app: built-in words, the user's own words
@@ -62,16 +64,25 @@ class Dictionary extends ChangeNotifier {
 
   Iterable<Entry> get _all => [..._user, ..._builtin, ..._cache];
 
-  static bool _isSinglish(String text, String from) => from == 'si' && isLatin(text);
+  /// English letters typed for a language that has its own, such as Singlish
+  /// or "arigatou".
+  static bool isRomanized(String text, String from) =>
+      !usesLatinLetters(from) && isLatin(text);
 
-  /// Whether the entry has exactly this word, in its own script or in Singlish.
+  /// The ways an entry's words in [lang] sound, in English letters.
+  static List<String> _spellings(Entry entry, String lang) => [
+        pronunciation(entry, lang),
+        for (final w in entry.wordsFor(lang))
+          if (lang == 'si') romanize(w) else if (lang == 'ta') romanizeTamil(w),
+        if (lang == 'si') entry.singlish,
+      ].where((s) => s.isNotEmpty).toList();
+
+  /// Whether the entry has exactly this word, in its own script or as it sounds.
   bool isExact(Entry entry, String text, String from) {
     if (entry.matches(from, normalize(text))) return true;
-    if (!_isSinglish(text, from)) return false;
+    if (!isRomanized(text, from)) return false;
     final key = soundKey(text);
-    return key.isNotEmpty &&
-        (soundKey(entry.singlish) == key ||
-            entry.wordsFor(from).any((w) => soundKey(romanize(w)) == key));
+    return key.isNotEmpty && _spellings(entry, from).any((s) => soundKey(s) == key);
   }
 
   /// Looks only inside the app. The user's own words come first.
@@ -86,8 +97,8 @@ class Dictionary extends ChangeNotifier {
 
   /// The closest words in the app, for when there is no exact one.
   List<Entry> findSimilar(String text, String from, String to, {int limit = 3}) {
-    final singlish = _isSinglish(text, from);
-    String form(String word) => singlish ? soundKey(word) : normalize(word);
+    final sounds = isRomanized(text, from);
+    String form(String word) => sounds ? soundKey(word) : normalize(word);
     final query = form(text);
     if (query.length < 3) return const [];
     final allowed = query.length > 5 ? 2 : 1;
@@ -95,10 +106,7 @@ class Dictionary extends ChangeNotifier {
     for (final entry in _all) {
       if (entry.wordsFor(to).isEmpty) continue;
       var best = allowed + 1;
-      for (final word in [
-        for (final w in entry.wordsFor(from)) singlish ? romanize(w) : w,
-        if (singlish && entry.singlish.isNotEmpty) entry.singlish,
-      ]) {
+      for (final word in sounds ? _spellings(entry, from) : entry.wordsFor(from)) {
         final distance = editDistance(query, form(word));
         if (distance < best) best = distance;
       }
@@ -122,8 +130,8 @@ class Dictionary extends ChangeNotifier {
     // accurate, and a word the app knows already has its English.
     final viaEnglish = from != 'en' && to != 'en';
     final known = viaEnglish ? findLocal(text, from, 'en') : const <Entry>[];
-    // The online service does not read Singlish.
-    if (known.isEmpty && _isSinglish(text, from)) {
+    // The online service does not read words spelled by their sound.
+    if (known.isEmpty && isRomanized(text, from)) {
       return findSimilar(text, from, to);
     }
     final List<Entry> found;
@@ -167,14 +175,13 @@ class Dictionary extends ChangeNotifier {
   List<String> suggest(String text, String from, {int limit = 6}) {
     final query = normalize(text);
     if (query.isEmpty) return const [];
-    final key = _isSinglish(text, from) ? soundKey(text) : '';
+    final key = isRomanized(text, from) ? soundKey(text) : '';
     final found = <String>{};
     for (final entry in _all) {
+      final sounds = key.length > 1 &&
+          _spellings(entry, from).any((s) => soundKey(s).startsWith(key));
       for (final word in entry.wordsFor(from)) {
-        if (normalize(word).startsWith(query) ||
-            (key.length > 1 && soundKey(romanize(word)).startsWith(key))) {
-          found.add(word);
-        }
+        if (normalize(word).startsWith(query) || sounds) found.add(word);
         if (found.length >= limit) return found.toList();
       }
     }

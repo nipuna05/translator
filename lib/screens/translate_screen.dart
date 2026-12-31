@@ -8,6 +8,7 @@ import '../models/entry.dart';
 import '../models/language.dart';
 import '../models/pronunciation.dart';
 import '../models/singlish.dart';
+import '../models/word_check.dart';
 import '../services/dictionary.dart';
 import '../services/online.dart';
 import '../services/speech.dart';
@@ -26,6 +27,13 @@ class TranslateScreen extends StatefulWidget {
 
 class _TranslateScreenState extends State<TranslateScreen> {
   final _input = TextEditingController();
+
+  /// The optional box for typing a word the way it sounds.
+  final _latin = TextEditingController();
+
+  /// What to translate: whichever of the two boxes was typed in.
+  String get _typed =>
+      _latin.text.trim().isNotEmpty ? _latin.text.trim() : _input.text.trim();
   String _from = 'si';
   String _to = 'en';
   List<Entry> _results = const [];
@@ -39,6 +47,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   @override
   void dispose() {
     _input.dispose();
+    _latin.dispose();
     super.dispose();
   }
 
@@ -52,7 +61,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   }
 
   Future<void> _generate() async {
-    final text = _input.text.trim();
+    final text = _typed;
     if (text.isEmpty) return;
     _reset();
     if (_from == _to) {
@@ -62,7 +71,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     final request = _request;
     // A word that is not stored takes a moment, so say what is happening.
     final searching = widget.dictionary.findLocal(text, _from, _to).isEmpty &&
-        !(_from == 'si' && isLatin(text));
+        !Dictionary.isRomanized(text, _from);
     setState(() {
       _busy = true;
       if (searching) {
@@ -75,9 +84,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
     try {
       results = await widget.dictionary.translate(text, _from, _to);
       if (results.isEmpty) {
-        message = _from == 'si' && isLatin(text)
-            ? 'This Singlish word is not in the app yet. Type it in Sinhala '
-                'letters to search online, or add it yourself.'
+        final name = languageOf(_from).name;
+        message = Dictionary.isRomanized(text, _from)
+            ? 'The app does not have this $name word in English letters yet. '
+                'Type it in $name letters to search online, or add it yourself.'
             : 'No translation found. You can add it yourself.';
       } else if (!widget.dictionary.isExact(results.first, text, _from)) {
         if (results.first.origin != Origin.online) {
@@ -101,20 +111,22 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _from = _to;
     _to = from;
     if (best != null) _input.text = best;
+    _latin.clear();
     _reset();
   }
 
   /// Opens the add form filled with what is on screen. [focusOutput] is set
   /// when the user wants to add a translation rather than a source word.
   Future<void> _addWord({required bool focusOutput, Entry? basedOn}) async {
-    final typed = _input.text.trim();
-    // Singlish belongs in its own box, not in the Sinhala one.
-    final singlish = _from == "si" && isLatin(typed);
+    final typed = _typed;
+    // English letters do not belong in the box for the language's own.
+    final sounds = Dictionary.isRomanized(typed, _from);
+    final singlish = sounds && _from == "si";
     final entry = basedOn ??
         Entry(
           singlish: singlish ? typed : "",
           words: {
-            if (typed.isNotEmpty && !singlish) _from: [typed],
+            if (typed.isNotEmpty && !sounds) _from: [typed],
           },
         );
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -126,8 +138,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
         focusOutput: focusOutput,
       ),
     ));
-    if (saved == true && mounted && _input.text.trim().isNotEmpty) {
-      final results = widget.dictionary.findLocal(_input.text, _from, _to);
+    if (saved == true && mounted && _typed.isNotEmpty) {
+      final results = widget.dictionary.findLocal(_typed, _from, _to);
       setState(() {
         _results = results;
         _message = null;
@@ -154,13 +166,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
         },
       );
 
+  /// "Thank you" in the chosen language, as a sample of what to type.
+  String _example() {
+    final thanks = widget.dictionary.findLocal('thank you', 'en', _from);
+    if (thanks.isEmpty) return '';
+    final said = plainLetters(pronunciation(thanks.first, _from));
+    return said.isEmpty ? '' : ', for example: $said';
+  }
+
   @override
   Widget build(BuildContext context) {
     final onScreen = _keyboard && keyboards.containsKey(_from);
     final suggestions = _results.isEmpty
         ? widget.dictionary
-            .suggest(_input.text, _from)
-            .where((w) => w != _input.text)
+            .suggest(_typed, _from)
+            .where((w) => w != _typed)
             .toList()
         : const <String>[];
     return Backdrop(child: Scaffold(
@@ -215,7 +235,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   keyboardType: onScreen ? TextInputType.none : TextInputType.text,
                   decoration: InputDecoration(
                     labelText: 'Word or short phrase in ${languageOf(_from).name}',
-                    helperText: _from == 'si' ? 'Sinhala letters or Singlish, e.g. watura' : null,
                     suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (keyboards.containsKey(_from))
                         KeyboardIcon(
@@ -223,18 +242,22 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           open: onScreen,
                           onPressed: () => setState(() => _keyboard = !_keyboard),
                         ),
-                      if (_input.text.isNotEmpty)
+                      if (_typed.isNotEmpty)
                         IconButton(
                           tooltip: 'Clear',
                           icon: const Icon(Icons.clear),
                           onPressed: () {
                             _input.clear();
+                            _latin.clear();
                             _reset();
                           },
                         ),
                     ]),
                   ),
-                  onChanged: (_) => _reset(),
+                  onChanged: (_) {
+                    _latin.clear();
+                    _reset();
+                  },
                   onSubmitted: (_) => _generate(),
                 ),
                 if (keyboards.containsKey(_from))
@@ -244,7 +267,34 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     onPressed: () => setState(() => _keyboard = !_keyboard),
                   ),
                 if (onScreen) ...[
-                  ScriptKeyboard(lang: _from, controller: _input, onChanged: _reset),
+                  ScriptKeyboard(
+                    lang: _from,
+                    controller: _input,
+                    onChanged: () {
+                      _latin.clear();
+                      _reset();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (!usesLatinLetters(_from)) ...[
+                  TextField(
+                    controller: _latin,
+                    maxLength: 200,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: 'Or type it in English letters (optional)',
+                      helperText: 'Write ${languageOf(_from).name} the way it '
+                          'sounds${_example()}',
+                      helperMaxLines: 2,
+                      counterText: '',
+                    ),
+                    onChanged: (_) {
+                      _input.clear();
+                      _reset();
+                    },
+                    onSubmitted: (_) => _generate(),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 if (suggestions.isNotEmpty)
@@ -254,6 +304,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                         label: Text(word),
                         onPressed: () {
                           _input.text = word;
+                          _latin.clear();
                           _generate();
                         },
                       ),
@@ -294,7 +345,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   _ResultCard(
                     entry: entry,
                     // Singlish and near matches show which word was found.
-                    matched: entry.matches(_from, normalize(_input.text))
+                    matched: entry.matches(_from, normalize(_typed))
                         ? null
                         : entry.wordsFor(_from).firstOrNull,
                     from: _from,
