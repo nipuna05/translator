@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/backdrop.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
 import '../services/dictionary.dart';
@@ -95,7 +96,7 @@ class _WordFormState extends State<WordForm> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Backdrop(child: Scaffold(
         appBar: AppBar(title: const Text('Save word')),
         body: SafeArea(
           child: Center(
@@ -161,5 +162,5 @@ class _WordFormState extends State<WordForm> {
             ),
           ),
         ),
-      );
+      ));
 }

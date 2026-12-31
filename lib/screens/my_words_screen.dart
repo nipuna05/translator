@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/backdrop.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
 import '../services/dictionary.dart';
@@ -77,7 +78,7 @@ class _MyWordsScreenState extends State<MyWordsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Backdrop(child: Scaffold(
         appBar: AppBar(
           title: const Text('My words'),
           actions: [
@@ -139,5 +140,5 @@ class _MyWordsScreenState extends State<MyWordsScreen> {
             },
           ),
         ),
-      );
+      ));
 }

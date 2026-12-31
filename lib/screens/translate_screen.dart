@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/backdrop.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
 import '../models/singlish.dart';
@@ -93,10 +94,16 @@ class _TranslateScreenState extends State<TranslateScreen> {
   /// Opens the add form filled with what is on screen. [focusOutput] is set
   /// when the user wants to add a translation rather than a source word.
   Future<void> _addWord({required bool focusOutput, Entry? basedOn}) async {
+    final typed = _input.text.trim();
+    // Singlish belongs in its own box, not in the Sinhala one.
+    final singlish = _from == "si" && isLatin(typed);
     final entry = basedOn ??
-        Entry(words: {
-          if (_input.text.trim().isNotEmpty) _from: [_input.text.trim()],
-        });
+        Entry(
+          singlish: singlish ? typed : "",
+          words: {
+            if (typed.isNotEmpty && !singlish) _from: [typed],
+          },
+        );
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => WordForm(
         dictionary: widget.dictionary,
@@ -142,7 +149,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             .where((w) => w != _input.text)
             .toList()
         : const <String>[];
-    return Scaffold(
+    return Backdrop(child: Scaffold(
       appBar: AppBar(
         title: const Text('Translator'),
         actions: [
@@ -277,7 +284,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

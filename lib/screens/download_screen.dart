@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/backdrop.dart';
+
 const repoUrl = 'https://github.com/nipuna05/translator';
 const webAppUrl = 'https://nipuna05.github.io/translator/';
 
@@ -69,7 +71,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Backdrop(child: Scaffold(
         appBar: AppBar(title: const Text('Download app')),
         body: SafeArea(
           child: Center(
@@ -110,5 +112,5 @@ class _DownloadScreenState extends State<DownloadScreen> {
             ),
           ),
         ),
-      );
+      ));
 }

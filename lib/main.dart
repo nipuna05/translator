@@ -20,7 +20,24 @@ class TranslatorApp extends StatelessWidget {
   static ThemeData _theme(Brightness brightness) => ThemeData(
         colorSchemeSeed: const Color(0xFF00695C),
         brightness: brightness,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+        // Screens are see-through so the backdrop shows.
+        scaffoldBackgroundColor: Colors.transparent,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: (brightness == Brightness.dark ? Colors.black : Colors.white)
+              .withValues(alpha: 0.6),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: (brightness == Brightness.dark ? Colors.black : Colors.white)
+                .withValues(alpha: 0.6),
+          ),
+        ),
       );
 
   @override
