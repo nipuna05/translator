@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/backdrop.dart';
+import '../widgets/script_keyboard.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
+import '../models/pronunciation.dart';
 import '../models/singlish.dart';
 import '../services/dictionary.dart';
 import '../services/online.dart';
+import '../services/speech.dart';
 import 'download_screen.dart';
 import 'my_words_screen.dart';
 import 'word_form.dart';
@@ -28,6 +31,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   List<Entry> _results = const [];
   String? _message;
   bool _busy = false;
+  bool _keyboard = false;
 
   /// Raised on every change so a slow online answer for old input is dropped.
   int _request = 0;
@@ -143,6 +147,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final onScreen = _keyboard && keyboards.containsKey(_from);
     final suggestions = _results.isEmpty
         ? widget.dictionary
             .suggest(_input.text, _from)
@@ -197,23 +202,36 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   maxLines: 3,
                   maxLength: 200,
                   textInputAction: TextInputAction.search,
+                  // Keeps the phone's own keyboard away while ours is open.
+                  keyboardType: onScreen ? TextInputType.none : TextInputType.text,
                   decoration: InputDecoration(
                     labelText: 'Word or short phrase in ${languageOf(_from).name}',
                     helperText: _from == 'si' ? 'Sinhala letters or Singlish, e.g. watura' : null,
-                    suffixIcon: _input.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _input.clear();
-                              _reset();
-                            },
-                          ),
+                    suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (_input.text.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _input.clear();
+                            _reset();
+                          },
+                        ),
+                    ]),
                   ),
                   onChanged: (_) => _reset(),
                   onSubmitted: (_) => _generate(),
                 ),
+                if (keyboards.containsKey(_from))
+                  KeyboardToggle(
+                    name: languageOf(_from).name,
+                    open: onScreen,
+                    onPressed: () => setState(() => _keyboard = !_keyboard),
+                  ),
+                if (onScreen) ...[
+                  ScriptKeyboard(lang: _from, controller: _input, onChanged: _reset),
+                  const SizedBox(height: 8),
+                ],
                 if (suggestions.isNotEmpty)
                   Wrap(spacing: 8, runSpacing: 4, children: [
                     for (final word in suggestions)
@@ -276,6 +294,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                               singlish: entry.singlish,
                               words: entry.words,
                               examples: entry.examples,
+                              readings: entry.readings,
                             ),
                     ),
                   ),
@@ -306,6 +325,7 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final said = pronunciation(entry, to);
     final target = entry.wordsFor(to);
     final source = entry.wordsFor(from);
     final example = entry.examples[to] ?? entry.examples[from] ?? entry.examples['en'];
@@ -326,7 +346,27 @@ class _ResultCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             if (matched != null) Text(matched!, style: theme.textTheme.titleMedium),
-            SelectableText(target.first, style: theme.textTheme.headlineMedium),
+            Row(children: [
+              Expanded(
+                child: SelectableText(target.first, style: theme.textTheme.headlineMedium),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Listen',
+                icon: const Icon(Icons.volume_up),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (!await speak(target.first, to)) {
+                    messenger.showSnackBar(SnackBar(
+                      content: Text('This device has no ${languageOf(to).name} voice.'),
+                    ));
+                  }
+                },
+              ),
+            ]),
+            if (said.isNotEmpty)
+              Text('Say: $said',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontStyle: FontStyle.italic)),
             if (target.length > 1) ...[
               const SizedBox(height: 8),
               Text('Synonyms: ${target.skip(1).join(', ')}'),

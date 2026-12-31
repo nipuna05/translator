@@ -39,10 +39,18 @@ final Map<String, List<List<String>>> keyboards = {
 
 /// An on-screen keyboard that types into [controller] at the cursor.
 class ScriptKeyboard extends StatelessWidget {
-  const ScriptKeyboard({super.key, required this.lang, required this.controller});
+  const ScriptKeyboard({
+    super.key,
+    required this.lang,
+    required this.controller,
+    this.onChanged,
+  });
 
   final String lang;
   final TextEditingController controller;
+
+  /// Called after a key, which the text field itself does not report.
+  final VoidCallback? onChanged;
 
   TextSelection get _selection {
     final s = controller.selection;
@@ -54,6 +62,7 @@ class ScriptKeyboard extends StatelessWidget {
       text: controller.text.replaceRange(start, end, text),
       selection: TextSelection.collapsed(offset: start + text.length),
     );
+    onChanged?.call();
   }
 
   void _type(String text) => _replace(_selection.start, _selection.end, text);
@@ -112,4 +121,32 @@ class ScriptKeyboard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The button that opens and closes the on-screen keyboard of a text box. It
+/// names the language, so people can see that the keyboard is there.
+class KeyboardToggle extends StatelessWidget {
+  const KeyboardToggle({
+    super.key,
+    required this.name,
+    required this.open,
+    required this.onPressed,
+  });
+
+  final String name;
+  final bool open;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: FilledButton.tonalIcon(
+            icon: Icon(open ? Icons.keyboard_hide : Icons.keyboard),
+            label: Text(open ? 'Hide $name keyboard' : '$name keyboard'),
+            onPressed: onPressed,
+          ),
+        ),
+      );
 }

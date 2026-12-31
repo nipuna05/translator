@@ -14,10 +14,12 @@ Android, iOS and Windows.
 ## What it does
 
 - Choose the input and output language, type, press **Generate**.
+- A **Listen** button and the pronunciation in English letters for the main
+  word. The voice comes from the device, so some languages may not have one.
 - Shows the translation, synonyms, word type (noun, verb …) and an example
   where one is known.
-- On-screen keyboard in the Add word form for Sinhala, Tamil and other scripts
-  (the "From" language).
+- On-screen keyboard (a "Sinhala keyboard" button under the box) for Sinhala, Tamil and
+  other scripts, on the main screen and in the Add word form.
 - Add your own words from the input side or the output side, and correct any
   result.
 - Type Sinhala in English letters (Singlish): `watura` gives *water*. You can
@@ -30,7 +32,7 @@ Android, iOS and Windows.
 ## Where an answer comes from
 
 1. Your own words
-2. Built-in dictionary (`assets/dictionary.json`, 457 English–Sinhala–Tamil entries)
+2. Built-in dictionary (`assets/dictionary.json`, 457 words in all 23 languages)
 3. Answers saved from earlier online lookups (the latest 500)
 4. Online: [MyMemory](https://mymemory.translated.net) for the translation and
    [dictionaryapi.dev](https://dictionaryapi.dev) for English word details

@@ -9,7 +9,10 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:translator/main.dart';
 import 'package:translator/models/entry.dart';
+import 'package:translator/models/language.dart';
+import 'package:translator/models/pronunciation.dart';
 import 'package:translator/screens/download_screen.dart';
+import 'package:translator/screens/word_form.dart';
 import 'package:translator/services/dictionary.dart';
 import 'package:translator/services/online.dart';
 
@@ -102,6 +105,25 @@ void main() {
     await tester.tap(find.text('Generate'));
     await tester.pumpAndSettle();
     expect(find.text('water'), findsOneWidget);
+  });
+
+  test('a Sinhala word shows its Japanese translation and how to say it', () async {
+    final found = await dictionary.translate('වතුර', 'si', 'ja');
+    expect(found.first.wordsFor('ja').first, isNotEmpty);
+    expect(pronunciation(found.first, 'ja'), 'mizu');
+    expect(online.calls, 0);
+    // Every built-in word has every language.
+    for (final entry in Dictionary.parseBuiltin(builtin)) {
+      expect(entry.words.length, languages.length, reason: entry.wordsFor('en').first);
+    }
+  });
+
+  test('a user word without Japanese is bridged through its English', () async {
+    await dictionary.saveUserWord(Entry(words: {'si': ['දිය'], 'en': ['liquid']}));
+    final found = await dictionary.translate('දිය', 'si', 'ja');
+    expect(found.single.wordsFor('ja'), ['result']);
+    expect(found.single.wordsFor('si'), ['දිය']);
+    expect(online.calls, 1);
   });
 
   test('invisible joiners do not stop a Sinhala match', () {
@@ -205,6 +227,42 @@ void main() {
     await tester.tap(find.byIcon(Icons.backspace_outlined));
     await tester.pump();
     expect(find.text('ගස'), findsOneWidget);
+  });
+
+  testWidgets('the main box has a Sinhala keyboard', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.tap(find.text('Sinhala keyboard'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'ග'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'ස'));
+    await tester.pump();
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('tree'), findsOneWidget);
+  });
+
+  testWidgets('the Singlish box shows only when From is Sinhala', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (from, to, expected) in [
+      ('si', 'en', findsOneWidget),
+      ('en', 'si', findsNothing),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(from),
+        home: WordForm(
+          dictionary: dictionary,
+          from: from,
+          to: to,
+          entry: Entry(words: {}),
+        ),
+      ));
+      expect(find.text('Singlish (optional)', skipOffstage: false), expected, reason: from);
+    }
   });
 
   testWidgets('choosing a platform changes the download', (tester) async {

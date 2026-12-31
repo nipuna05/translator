@@ -12,6 +12,7 @@ class Entry {
     this.pos = '',
     this.singlish = '',
     this.examples = const {},
+    this.readings = const {},
     this.origin = Origin.user,
     String? id,
   }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
@@ -23,6 +24,9 @@ class Entry {
   final String singlish;
   final Map<String, List<String>> words;
   final Map<String, String> examples;
+
+  /// How the main word is said, in English letters, per language.
+  final Map<String, String> readings;
   final Origin origin;
 
   List<String> wordsFor(String lang) => words[lang] ?? const [];
@@ -36,6 +40,7 @@ class Entry {
         if (singlish.isNotEmpty) 'singlish': singlish,
         'words': words,
         if (examples.isNotEmpty) 'examples': examples,
+        if (readings.isNotEmpty) 'readings': readings,
       };
 
   factory Entry.fromJson(Map<String, dynamic> json, Origin origin) => Entry(
@@ -47,6 +52,7 @@ class Entry {
           (k, v) => MapEntry(k, List<String>.from(v as List)),
         ),
         examples: Map<String, String>.from(json['examples'] as Map? ?? const {}),
+        readings: Map<String, String>.from(json['readings'] as Map? ?? const {}),
       );
 }
 

@@ -39,11 +39,15 @@ class _WordFormState extends State<WordForm> {
   late final _singlish = TextEditingController(text: widget.entry.singlish);
   late String _pos = widget.entry.pos;
 
-  /// The on-screen keyboard for the "From" language, when it has one.
-  late bool _keyboard = _hasKeyboard && !widget.focusOutput;
-  bool get _hasKeyboard => keyboards.containsKey(widget.from);
+  bool get _fromSinhala => widget.from == 'si';
 
-  bool get _hasSinhala => widget.from == 'si' || widget.to == 'si';
+  /// The language whose on-screen keyboard is open, if any.
+  late String? _keyboard = _initialKeyboard();
+
+  String? _initialKeyboard() {
+    final lang = widget.focusOutput ? widget.to : widget.from;
+    return keyboards.containsKey(lang) ? lang : null;
+  }
 
   TextEditingController _controller(String lang) =>
       TextEditingController(text: widget.entry.wordsFor(lang).join(', '));
@@ -63,37 +67,57 @@ class _WordFormState extends State<WordForm> {
     final examples = {...old.examples};
     final example = _example.text.trim();
     example.isEmpty ? examples.remove(widget.to) : examples[widget.to] = example;
+    // A saved pronunciation only stays while its word is unchanged.
+    final words = {
+      ...old.words,
+      widget.from: splitWords(_source.text),
+      widget.to: splitWords(_target.text),
+    };
+    final readings = {
+      for (final r in old.readings.entries)
+        if (words[r.key]?.firstOrNull == old.wordsFor(r.key).firstOrNull)
+          r.key: r.value,
+    };
     await widget.dictionary.saveUserWord(Entry(
       id: old.id,
       pos: _pos,
       singlish: _singlish.text.trim(),
       examples: examples,
+      readings: readings,
       // Keeps the other languages of a copied or edited entry.
-      words: {
-        ...old.words,
-        widget.from: splitWords(_source.text),
-        widget.to: splitWords(_target.text),
-      },
+      words: words,
     ));
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  Widget _wordField(TextEditingController controller, String lang, bool focus,
-          {bool onScreen = false, Widget? toggle}) =>
+  /// A word box, with its on-screen keyboard underneath when open.
+  Widget _wordField(TextEditingController controller, String lang, bool focus) {
+    final open = _keyboard == lang;
+    return Column(children: [
       TextFormField(
         controller: controller,
         autofocus: focus,
         // Keeps the phone's own keyboard away while ours is open.
-        keyboardType: onScreen ? TextInputType.none : TextInputType.text,
+        keyboardType: open ? TextInputType.none : TextInputType.text,
         showCursor: true,
         decoration: InputDecoration(
-          suffixIcon: toggle,
           labelText: languageOf(lang).label,
           helperText: 'Main word first, then synonyms, separated by commas',
           helperMaxLines: 2,
         ),
         validator: (v) => splitWords(v ?? '').isEmpty ? 'Enter at least one word' : null,
-      );
+      ),
+      if (keyboards.containsKey(lang))
+        KeyboardToggle(
+          name: languageOf(lang).name,
+          open: open,
+          onPressed: () => setState(() => _keyboard = open ? null : lang),
+        ),
+      if (open) ...[
+        ScriptKeyboard(lang: lang, controller: controller),
+      ],
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) => Backdrop(child: Scaffold(
@@ -107,29 +131,11 @@ class _WordFormState extends State<WordForm> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    _wordField(
-                      _source,
-                      widget.from,
-                      !widget.focusOutput,
-                      onScreen: _keyboard,
-                      toggle: !_hasKeyboard
-                          ? null
-                          : IconButton(
-                              tooltip: _keyboard
-                                  ? 'Hide keyboard'
-                                  : '${languageOf(widget.from).name} keyboard',
-                              icon: Icon(_keyboard ? Icons.keyboard_hide : Icons.keyboard),
-                              onPressed: () => setState(() => _keyboard = !_keyboard),
-                            ),
-                    ),
-                    if (_keyboard) ...[
-                      const SizedBox(height: 8),
-                      ScriptKeyboard(lang: widget.from, controller: _source),
-                    ],
+                    _wordField(_source, widget.from, !widget.focusOutput),
                     const SizedBox(height: 16),
                     _wordField(_target, widget.to, widget.focusOutput),
                     const SizedBox(height: 16),
-                    if (_hasSinhala) ...[
+                    if (_fromSinhala) ...[
                       TextFormField(
                         controller: _singlish,
                         decoration: const InputDecoration(

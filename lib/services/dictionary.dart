@@ -36,6 +36,7 @@ class Dictionary extends ChangeNotifier {
   }
 
   /// The bundled file is compact: {"p":"noun","en":"water","si":"a|b"}.
+  /// "ja_r" holds how the Japanese word is said.
   static List<Entry> parseBuiltin(String source) => [
         for (final (i, row) in (jsonDecode(source) as List).indexed)
           Entry(
@@ -44,7 +45,13 @@ class Dictionary extends ChangeNotifier {
             origin: Origin.builtin,
             words: {
               for (final e in row.entries)
-                if (e.key != 'p') e.key as String: (e.value as String).split('|'),
+                if (e.key != 'p' && !(e.key as String).endsWith('_r'))
+                  e.key as String: (e.value as String).split('|'),
+            },
+            readings: {
+              for (final e in row.entries)
+                if ((e.key as String).endsWith('_r'))
+                  (e.key as String).replaceFirst('_r', ''): e.value as String,
             },
           ),
       ];
@@ -111,11 +118,19 @@ class Dictionary extends ChangeNotifier {
   Future<List<Entry>> translate(String text, String from, String to) async {
     final local = findLocal(text, from, to);
     if (local.isNotEmpty) return local;
+    // Between two other languages, going through English is far more
+    // accurate, and a word the app knows already has its English.
+    final viaEnglish = from != 'en' && to != 'en';
+    final known = viaEnglish ? findLocal(text, from, 'en') : const <Entry>[];
     // The online service does not read Singlish.
-    if (_isSinglish(text, from)) return findSimilar(text, from, to);
+    if (known.isEmpty && _isSinglish(text, from)) {
+      return findSimilar(text, from, to);
+    }
     final List<Entry> found;
     try {
-      found = await _online.lookup(text.trim(), from, to);
+      found = viaEnglish
+          ? await _lookupViaEnglish(text.trim(), from, to, known.firstOrNull)
+          : await _online.lookup(text.trim(), from, to);
     } on OnlineException {
       final similar = findSimilar(text, from, to);
       if (similar.isEmpty) rethrow;
@@ -126,6 +141,26 @@ class Dictionary extends ChangeNotifier {
     await _save(_cacheKey, _cache);
     notifyListeners();
     return found;
+  }
+
+  Future<List<Entry>> _lookupViaEnglish(
+      String text, String from, String to, Entry? known) async {
+    final first = known ?? (await _online.lookup(text, from, 'en')).firstOrNull;
+    if (first == null) return const [];
+    final second =
+        (await _online.lookup(first.wordsFor('en').first, 'en', to)).firstOrNull;
+    if (second == null) return const [];
+    return [
+      Entry(
+        pos: known?.pos ?? second.pos,
+        origin: Origin.online,
+        words: {
+          from: known?.wordsFor(from) ?? [text],
+          'en': first.wordsFor('en'),
+          to: second.wordsFor(to),
+        },
+      ),
+    ];
   }
 
   /// Words the app already knows that start with what is being typed.
