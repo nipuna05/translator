@@ -6,6 +6,10 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used to type a word by saying it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition turns what you say into the word to translate.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Translator</string>
 	<key>CFBundleExecutable</key>

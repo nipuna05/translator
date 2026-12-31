@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'screens/translate_screen.dart';
 import 'services/dictionary.dart';
+import 'services/voice_input.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,9 +14,10 @@ Future<void> main() async {
 }
 
 class TranslatorApp extends StatelessWidget {
-  const TranslatorApp({super.key, required this.dictionary});
+  const TranslatorApp({super.key, required this.dictionary, this.voice});
 
   final Dictionary dictionary;
+  final VoiceInput? voice;
 
   static ThemeData _theme(Brightness brightness) => ThemeData(
         colorSchemeSeed: const Color(0xFF00695C),
@@ -46,6 +48,6 @@ class TranslatorApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
-        home: TranslateScreen(dictionary: dictionary),
+        home: TranslateScreen(dictionary: dictionary, voice: voice),
       );
 }

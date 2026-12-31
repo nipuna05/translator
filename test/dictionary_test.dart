@@ -21,6 +21,7 @@ import 'package:translator/screens/download_screen.dart';
 import 'package:translator/screens/word_form.dart';
 import 'package:translator/services/dictionary.dart';
 import 'package:translator/services/online.dart';
+import 'package:translator/services/voice_input.dart';
 
 class FakeOnline implements OnlineTranslator {
   int calls = 0;
@@ -38,6 +39,25 @@ class FakeOnline implements OnlineTranslator {
       Entry(origin: Origin.online, words: {from: [text], to: ['result']}),
     ];
   }
+}
+
+class FakeVoice implements VoiceInput {
+  String? lang;
+  late void Function(String, bool) say;
+  late void Function(String?) end;
+  bool cancelled = false;
+
+  @override
+  Future<void> start(String lang,
+      {required void Function(String words, bool done) onWords,
+      required void Function(String? problem) onEnd}) async {
+    this.lang = lang;
+    say = onWords;
+    end = onEnd;
+  }
+
+  @override
+  Future<void> cancel() async => cancelled = true;
 }
 
 void main() {
@@ -220,6 +240,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, contains('Should be: liquid'));
     expect(find.text('Report wrong translation'), findsNothing);
+  });
+
+  testWidgets('a spoken word is filled in and translated', (tester) async {
+    final voice = FakeVoice();
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary, voice: voice));
+    await tester.tap(find.byTooltip('Speak'));
+    await tester.pump();
+    expect(voice.lang, 'si');
+    expect(find.textContaining('Listening'), findsOneWidget);
+    voice.say('වතුර', true);
+    await tester.pumpAndSettle();
+    expect(find.text('water'), findsOneWidget);
+    expect(find.textContaining('Listening'), findsNothing);
+  });
+
+  testWidgets('a voice problem is explained', (tester) async {
+    final voice = FakeVoice();
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary, voice: voice));
+    await tester.tap(find.byTooltip('Speak'));
+    await tester.pump();
+    voice.end('I did not hear a word. Try again.');
+    await tester.pumpAndSettle();
+    expect(find.text('I did not hear a word. Try again.'), findsOneWidget);
+    expect(find.byTooltip('Speak'), findsOneWidget);
+  });
+
+  testWidgets('a result can be shared', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    String? shared;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'), (call) async {
+      shared = (call.arguments as Map)['text'] as String?;
+      return 'ok';
+    });
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.enterText(find.byType(TextField).first, 'වතුර');
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(shared, 'වතුර → water');
   });
 
   testWidgets('typing Singlish shows the English word', (tester) async {

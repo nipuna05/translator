@@ -30,6 +30,8 @@ Android, iOS and Windows.
 - The same works for every language with its own letters: an optional box
   takes English letters, so `arigatou` finds ありがとう.
 - When there is no exact word, shows the closest ones.
+- **Speak** a word with the microphone button, where the device or browser can
+  recognise the language. **Share** a result to another app.
 - **Report wrong** on a result or a phrasebook line opens a filled-in GitHub issue, or copies the
   report.
 - **History and favourites**: the last 50 translations, and a star to keep any of them.

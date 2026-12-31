@@ -10,12 +10,15 @@ const _locales = {
 
 FlutterTts? _tts;
 
+/// The country form of a language code, as speech engines expect it.
+String localeOf(String lang) => _locales[lang] ?? lang;
+
 /// Reads [text] aloud with a voice installed on the device or browser.
 /// Returns false when there is no voice for the language.
 Future<bool> speak(String text, String lang) async {
   try {
     final tts = _tts ??= FlutterTts();
-    final locale = _locales[lang] ?? lang;
+    final locale = localeOf(lang);
     if (await tts.isLanguageAvailable(locale) != true) return false;
     await tts.stop();
     await tts.setLanguage(locale);

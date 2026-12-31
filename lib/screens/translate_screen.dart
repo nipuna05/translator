@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../widgets/backdrop.dart';
 import '../widgets/listen_button.dart';
@@ -14,6 +15,7 @@ import '../models/singlish.dart';
 import '../models/word_check.dart';
 import '../services/dictionary.dart';
 import '../services/online.dart';
+import '../services/voice_input.dart';
 import 'download_screen.dart';
 import 'my_words_screen.dart';
 import 'phrasebook_screen.dart';
@@ -21,9 +23,12 @@ import 'saved_screen.dart';
 import 'word_form.dart';
 
 class TranslateScreen extends StatefulWidget {
-  const TranslateScreen({super.key, required this.dictionary});
+  const TranslateScreen({super.key, required this.dictionary, this.voice});
 
   final Dictionary dictionary;
+
+  /// Replaced in tests; the device's own recognizer otherwise.
+  final VoiceInput? voice;
 
   @override
   State<TranslateScreen> createState() => _TranslateScreenState();
@@ -44,12 +49,15 @@ class _TranslateScreenState extends State<TranslateScreen> {
   String? _message;
   bool _busy = false;
   bool _keyboard = false;
+  late final VoiceInput _voice = widget.voice ?? DeviceVoiceInput();
+  bool _listening = false;
 
   /// Raised on every change so a slow online answer for old input is dropped.
   int _request = 0;
 
   @override
   void dispose() {
+    if (_listening) _voice.cancel();
     _input.dispose();
     _latin.dispose();
     super.dispose();
@@ -62,6 +70,43 @@ class _TranslateScreenState extends State<TranslateScreen> {
       _message = null;
       _busy = false;
     });
+  }
+
+  void _stopListening() {
+    if (!_listening) return;
+    _voice.cancel();
+    setState(() => _listening = false);
+  }
+
+  /// Fills the main box from speech and translates what was said.
+  Future<void> _listen() async {
+    if (_listening) return _stopListening();
+    final messenger = ScaffoldMessenger.of(context);
+    _reset();
+    setState(() {
+      _listening = true;
+      _keyboard = false;
+    });
+    await _voice.start(
+      _from,
+      onWords: (words, done) {
+        if (!mounted || !_listening) return;
+        _latin.clear();
+        _input.text = words.characters.take(200).toString();
+        _reset();
+        if (done) {
+          _stopListening();
+          _generate();
+        }
+      },
+      onEnd: (problem) {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        if (problem != null) {
+          messenger.showSnackBar(SnackBar(content: Text(problem)));
+        }
+      },
+    );
   }
 
   Future<void> _generate() async {
@@ -130,6 +175,23 @@ class _TranslateScreenState extends State<TranslateScreen> {
     );
   }
 
+  Future<void> _share(Entry entry) async {
+    final item = _lookupOf(entry);
+    final said = pronunciation(entry, _to);
+    final text = [
+      '${item.source} → ${item.target}',
+      if (said.isNotEmpty) 'Say: $said',
+    ].join('\n');
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await SharePlus.instance.share(ShareParams(text: text));
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: text));
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Sharing is not available here. Copied instead.')));
+    }
+  }
+
   Future<void> _openSaved() async {
     final item = await Navigator.of(context).push<Lookup>(MaterialPageRoute(
       builder: (_) => SavedScreen(dictionary: widget.dictionary),
@@ -147,6 +209,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   }
 
   void _swap() {
+    _stopListening();
     final best = _results.isEmpty ? null : _results.first.wordsFor(_to).first;
     final from = _from;
     _from = _to;
@@ -202,6 +265,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             ),
         ],
         onChanged: (code) {
+          _stopListening();
           onChanged(code!);
           _reset();
         },
@@ -277,6 +341,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   decoration: InputDecoration(
                     labelText: 'Word or short phrase in ${languageOf(_from).name}',
                     suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        tooltip: _listening ? 'Stop listening' : 'Speak',
+                        icon: Icon(_listening ? Icons.stop_circle : Icons.mic),
+                        onPressed: _listen,
+                      ),
                       if (keyboards.containsKey(_from))
                         KeyboardIcon(
                           name: languageOf(_from).name,
@@ -296,11 +365,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ]),
                   ),
                   onChanged: (_) {
+                    _stopListening();
                     _latin.clear();
                     _reset();
                   },
                   onSubmitted: (_) => _generate(),
                 ),
+                if (_listening)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Listening… speak in ${languageOf(_from).name}. Your '
+                      'device or browser may send the audio to its maker to '
+                      'recognise it.',
+                    ),
+                  ),
                 if (keyboards.containsKey(_from))
                   KeyboardHint(
                     name: languageOf(_from).name,
@@ -416,6 +495,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                       setState(() {});
                       await saving;
                     },
+                    onShare: () => _share(entry),
                     // The user's own words are theirs to edit, not to report.
                     onReport: entry.origin == Origin.user
                         ? null
@@ -454,6 +534,7 @@ class _ResultCard extends StatelessWidget {
     required this.favourite,
     required this.onFavourite,
     required this.onReport,
+    required this.onShare,
   });
 
   final Entry entry;
@@ -464,6 +545,7 @@ class _ResultCard extends StatelessWidget {
   final bool favourite;
   final VoidCallback onFavourite;
   final VoidCallback? onReport;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -531,6 +613,11 @@ class _ResultCard extends StatelessWidget {
                   label: const Text('Report wrong'),
                   onPressed: onReport,
                 ),
+              TextButton.icon(
+                icon: const Icon(Icons.share),
+                label: const Text('Share'),
+                onPressed: onShare,
+              ),
               TextButton.icon(
                 icon: const Icon(Icons.copy),
                 label: const Text('Copy'),
