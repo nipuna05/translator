@@ -115,6 +115,16 @@ void main() {
     }
   });
 
+  test('built-in sentences pass the word rules in every language', () {
+    final sentences = Dictionary.parseBuiltin(builtin).where((e) => e.pos == 'phrase');
+    for (final entry in sentences) {
+      for (final language in languages) {
+        final text = entry.wordsFor(language.code).join(', ');
+        expect(checkWords(text, language.code), isNull, reason: '${language.code}: $text');
+      }
+    }
+  });
+
   testWidgets('the phrasebook lists a topic in the chosen languages', (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
@@ -125,6 +135,7 @@ void main() {
     expect(find.text('hello'), findsOneWidget);
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
+    expect(find.text('I am hungry'), findsOneWidget);
     expect(find.text('water'), findsOneWidget);
     expect(find.text('වතුර'), findsOneWidget);
     expect(find.text('hello'), findsNothing);

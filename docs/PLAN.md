@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Framework | Flutter | One codebase for all five targets |
 | Online service | Free (MyMemory) | No key or cost. Replace by implementing `OnlineTranslator` |
-| Languages | 23 | All 23 are built in for 457 words; other words come from online |
+| Languages | 23 | All 23 are built in for 481 words; other words come from online |
 | Added words | On the device only | Works offline, no server or login |
 | Text | Words and short phrases | Dictionary style, up to 200 characters |
 | Meaning model | One entry per meaning, many languages | Any direction from the same data |

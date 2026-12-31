@@ -38,7 +38,7 @@ Android, iOS and Windows.
 ## Where an answer comes from
 
 1. Your own words
-2. Built-in dictionary (`assets/dictionary.json`, 457 words in all 23 languages)
+2. Built-in dictionary (`assets/dictionary.json`, 481 words in all 23 languages)
 3. Answers saved from earlier online lookups (the latest 500)
 4. Online: [MyMemory](https://mymemory.translated.net) for the translation and
    [dictionaryapi.dev](https://dictionaryapi.dev) for English word details
