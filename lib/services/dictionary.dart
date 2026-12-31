@@ -181,6 +181,16 @@ class Dictionary extends ChangeNotifier {
     return found.toList();
   }
 
+  /// The built-in entries for [word], to warn before saving something else.
+  List<Entry> builtinFor(String word, String from, String to) => _builtin
+      .where((e) => e.matches(from, normalize(word)) && e.wordsFor(to).isNotEmpty)
+      .toList();
+
+  /// The user's earlier entry for [word], other than the one being edited.
+  Entry? userEntryFor(String word, String from, {required String except}) => _user
+      .where((e) => e.id != except && e.matches(from, normalize(word)))
+      .firstOrNull;
+
   /// Adds a new word, or replaces the user's word with the same id.
   Future<void> saveUserWord(Entry entry) async {
     final i = _user.indexWhere((e) => e.id == entry.id);

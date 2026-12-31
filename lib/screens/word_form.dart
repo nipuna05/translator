@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/backdrop.dart';
 import '../models/entry.dart';
 import '../models/language.dart';
+import '../models/word_check.dart';
 import '../services/dictionary.dart';
 import '../widgets/script_keyboard.dart';
 
@@ -61,8 +62,90 @@ class _WordFormState extends State<WordForm> {
     super.dispose();
   }
 
+  Future<String?> _ask(String title, String message, List<(String, String)> choices) =>
+      showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            for (final (value, label) in choices)
+              FilledButton.tonal(
+                  onPressed: () => Navigator.pop(context, value), child: Text(label)),
+          ],
+        ),
+      );
+
+  /// Offers the earlier word instead of making a duplicate. True means carry on
+  /// saving this one.
+  Future<bool> _checkExisting() async {
+    final typed = splitWords(_source.text);
+    Entry? existing;
+    for (final word in typed) {
+      existing ??= widget.dictionary
+          .userEntryFor(word, widget.from, except: widget.entry.id);
+    }
+    if (existing == null) return true;
+    final choice = await _ask(
+      'Already added',
+      'You already added "${existing.wordsFor(widget.from).first}".',
+      [('new', 'Save as new'), ('edit', 'Edit existing')],
+    );
+    if (choice == 'edit' && mounted) {
+      // Opens the earlier word with what was just typed added to it.
+      List<String> both(String lang, String text) =>
+          splitWords([...existing!.wordsFor(lang), ...splitWords(text)].join('\n'));
+      final merged = Entry(
+        id: existing.id,
+        pos: existing.pos.isEmpty ? _pos : existing.pos,
+        singlish: existing.singlish.isEmpty ? _singlish.text.trim() : existing.singlish,
+        examples: existing.examples,
+        readings: existing.readings,
+        words: {
+          ...existing.words,
+          widget.from: both(widget.from, _source.text),
+          widget.to: both(widget.to, _target.text),
+        },
+      );
+      Navigator.of(context).pushReplacement(MaterialPageRoute<bool>(
+        builder: (_) => WordForm(
+          dictionary: widget.dictionary,
+          from: widget.from,
+          to: widget.to,
+          entry: merged,
+          focusOutput: true,
+        ),
+      ));
+    }
+    return choice == 'new';
+  }
+
+  /// Warns when the app already has a different translation.
+  Future<bool> _checkBuiltin() async {
+    final typed = splitWords(_target.text).map(normalize).toSet();
+    for (final word in splitWords(_source.text)) {
+      final known = widget.dictionary.builtinFor(word, widget.from, widget.to);
+      if (known.isEmpty ||
+          known.any((e) => e.wordsFor(widget.to).map(normalize).any(typed.contains))) {
+        continue;
+      }
+      if (!mounted) return false;
+      final have = known.map((e) => e.wordsFor(widget.to).first).join(', ');
+      return await _ask(
+            'Different from the app',
+            'The app already has "$have" for "$word". Save yours anyway?',
+            [('save', 'Save mine')],
+          ) ==
+          'save';
+    }
+    return true;
+  }
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (!await _checkExisting() || !await _checkBuiltin() || !mounted) return;
     final old = widget.entry;
     final examples = {...old.examples};
     final example = _example.text.trim();
@@ -113,7 +196,7 @@ class _WordFormState extends State<WordForm> {
                   onPressed: () => setState(() => _keyboard = open ? null : lang),
                 ),
         ),
-        validator: (v) => splitWords(v ?? '').isEmpty ? 'Enter at least one word' : null,
+        validator: (v) => checkWords(v ?? '', lang),
       ),
       // Above the keyboard, which would otherwise push it out of sight.
       if (below != null) ...[const SizedBox(height: 16), below],
@@ -149,6 +232,10 @@ class _WordFormState extends State<WordForm> {
                           ? null
                           : TextFormField(
                               controller: _singlish,
+                              // Singlish is English letters, and may be left empty.
+                              validator: (v) => (v ?? '').trim().isEmpty
+                                  ? null
+                                  : checkWords(v!, 'en'),
                               decoration: const InputDecoration(
                                 labelText: 'Singlish (optional)',
                                 helperText: 'Sinhala in English letters, for example: watura',

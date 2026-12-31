@@ -12,6 +12,7 @@ import 'package:translator/main.dart';
 import 'package:translator/models/entry.dart';
 import 'package:translator/models/language.dart';
 import 'package:translator/models/pronunciation.dart';
+import 'package:translator/models/word_check.dart';
 import 'package:translator/screens/download_screen.dart';
 import 'package:translator/screens/word_form.dart';
 import 'package:translator/services/dictionary.dart';
@@ -287,6 +288,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('please wait'), findsNothing);
     expect(find.text('Found online · please check'), findsOneWidget);
+  });
+
+  test('wrong letters and over-long words are rejected', () {
+    expect(checkWords('water', 'si'), 'Use Sinhala letters only');
+    expect(checkWords('වතුර', 'en'), 'Use English letters only');
+    expect(checkWords('123 !!', 'en'), isNotNull);
+    expect(checkWords('a' * 61, 'en'), contains('under 60'));
+    expect(checkWords('ශ්‍රී ලංකා, ක්‍රම', 'si'), isNull);
+    expect(checkWords('コーヒー', 'ja'), isNull);
+    expect(checkWords("don't, ice-cream 2", 'en'), isNull);
+    // Nothing the app ships with may be rejected.
+    for (final entry in Dictionary.parseBuiltin(builtin)) {
+      for (final words in entry.words.entries) {
+        for (final word in words.value) {
+          expect(checkWords(word, words.key), isNull, reason: '${words.key}: $word');
+        }
+      }
+    }
+  });
+
+  Future<void> addWord(WidgetTester tester, String sinhala, String english) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
+    await tester.tap(find.text('Add English translation'));
+    await tester.pumpAndSettle();
+    final boxes = find.byType(TextFormField);
+    await tester.enterText(boxes.first, sinhala);
+    await tester.enterText(find.widgetWithText(TextFormField, 'English'), english);
+    await tester.tap(find.text('Save on this device'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a meaning unlike the built-in one needs confirming', (tester) async {
+    await addWord(tester, 'වතුර', 'fire');
+    expect(find.textContaining('already has "water"'), findsOneWidget);
+    expect(dictionary.userWords, isEmpty);
+    await tester.tap(find.text('Save mine'));
+    await tester.pumpAndSettle();
+    expect(dictionary.userWords.single.wordsFor('en'), ['fire']);
+  });
+
+  testWidgets('a repeated word can be merged into the earlier one', (tester) async {
+    await dictionary.saveUserWord(Entry(words: {'si': ['දිය'], 'en': ['liquid']}));
+    await addWord(tester, 'දිය', 'fluid');
+    expect(find.text('Already added'), findsOneWidget);
+    await tester.tap(find.text('Edit existing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save on this device'));
+    await tester.pumpAndSettle();
+    expect(dictionary.userWords.single.wordsFor('en'), ['liquid', 'fluid']);
   });
 
   testWidgets('choosing a platform changes the download', (tester) async {

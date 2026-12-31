@@ -21,6 +21,8 @@ Android, iOS and Windows.
   where one is known.
 - On-screen keyboard (the keyboard icon in the box, or the link under it) for Sinhala, Tamil and
   other scripts, on the main screen and in the Add word form.
+- Checks a saved word: the right letters for the language, at most 60 per
+  word, and a warning if it repeats yours or differs from the built-in one.
 - Add your own words from the input side or the output side, and correct any
   result.
 - Type Sinhala in English letters (Singlish): `watura` gives *water*. You can
