@@ -17,7 +17,8 @@ class Dictionary extends ChangeNotifier {
   }
 
   static const _userKey = 'user_words';
-  static const _cacheKey = 'online_cache';
+  // Raise the number to drop answers saved by an older, worse lookup.
+  static const _cacheKey = 'online_cache_2';
   static const _cacheLimit = 500;
 
   final SharedPreferences _prefs;

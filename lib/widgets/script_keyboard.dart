@@ -65,6 +65,12 @@ class ScriptKeyboard extends StatelessWidget {
     if (s.start > 0) _replace(s.start - 1, s.start, '');
   }
 
+  static String _label(String key) {
+    // Repaya only shows when it sits on a letter, so show it on one.
+    if (key == 'ර්\u200D') return '$keyක';
+    return RegExp(r'^\p{M}', unicode: true).hasMatch(key) ? '◌$key' : key;
+  }
+
   Widget _key(Widget child, VoidCallback onTap) => OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(40, 44),
@@ -91,8 +97,7 @@ class ScriptKeyboard extends StatelessWidget {
                   // A dotted circle shows where a combining sign will sit.
                   for (final k in row)
                     _key(
-                      Text(RegExp(r'^\p{M}', unicode: true).hasMatch(k) ? '◌$k' : k,
-                          style: text),
+                      Text(_label(k), style: text),
                       () => _type(k),
                     ),
                 ]),

@@ -106,14 +106,15 @@ class FreeOnlineTranslator implements OnlineTranslator {
       if (response.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as List;
       final meanings = (data.first as Map)['meanings'] as List;
-      final synonyms = <String>[];
-      var example = '';
-      for (final meaning in meanings.cast<Map>()) {
-        synonyms.addAll(List<String>.from(meaning['synonyms'] as List? ?? []));
-        for (final d in (meaning['definitions'] as List).cast<Map>()) {
-          if (example.isEmpty) example = d['example'] as String? ?? '';
-        }
-      }
+      // Only the main definition of each word type is trusted. The wider lists
+      // mix in slang, e.g. "bubble bath" for giraffe.
+      final main = [
+        for (final m in meanings.cast<Map>()) (m['definitions'] as List).first as Map,
+      ];
+      final synonyms = [
+        for (final d in main) ...List<String>.from(d['synonyms'] as List? ?? []),
+      ];
+      final example = main.first['example'] as String? ?? '';
       return (
         pos: {for (final m in meanings.cast<Map>()) '${m['partOfSpeech']}'}.join(', '),
         synonyms: synonyms.take(6).toList(),

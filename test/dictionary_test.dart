@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:translator/main.dart';
 import 'package:translator/models/entry.dart';
@@ -62,6 +65,35 @@ void main() {
     online.offline = true;
     final typo = await dictionary.translate('watr', 'en', 'si');
     expect(typo.first.wordsFor('si').first, 'වතුර');
+  });
+
+  test('slang synonyms and examples are left out of online results', () async {
+    final client = MockClient((request) async {
+      final body = request.url.host == 'api.dictionaryapi.dev'
+          ? [
+              {
+                'meanings': [
+                  {
+                    'partOfSpeech': 'noun',
+                    'synonyms': ['bubble bath', 'camelopard'],
+                    'definitions': [
+                      {'definition': 'An animal.', 'synonyms': []},
+                      {'definition': 'A laugh.', 'example': 'Are you having a giraffe?'},
+                    ],
+                  },
+                ],
+              },
+            ]
+          : {
+              'responseStatus': 200,
+              'responseData': {'translatedText': 'Giraffe'},
+            };
+      return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+    });
+    final found = await FreeOnlineTranslator(client).lookup('ජිරාෆ්', 'si', 'en');
+    expect(found.single.wordsFor('en'), ['Giraffe']);
+    expect(found.single.examples, isEmpty);
+    expect(found.single.pos, 'noun');
   });
 
   testWidgets('typing Singlish shows the English word', (tester) async {
