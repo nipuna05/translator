@@ -104,11 +104,18 @@ class _WordFormState extends State<WordForm> {
           labelText: languageOf(lang).label,
           helperText: 'Main word first, then synonyms, separated by commas',
           helperMaxLines: 2,
+          suffixIcon: !keyboards.containsKey(lang)
+              ? null
+              : KeyboardIcon(
+                  name: languageOf(lang).name,
+                  open: open,
+                  onPressed: () => setState(() => _keyboard = open ? null : lang),
+                ),
         ),
         validator: (v) => splitWords(v ?? '').isEmpty ? 'Enter at least one word' : null,
       ),
       if (keyboards.containsKey(lang))
-        KeyboardToggle(
+        KeyboardHint(
           name: languageOf(lang).name,
           open: open,
           onPressed: () => setState(() => _keyboard = open ? null : lang),

@@ -208,6 +208,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     labelText: 'Word or short phrase in ${languageOf(_from).name}',
                     helperText: _from == 'si' ? 'Sinhala letters or Singlish, e.g. watura' : null,
                     suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (keyboards.containsKey(_from))
+                        KeyboardIcon(
+                          name: languageOf(_from).name,
+                          open: onScreen,
+                          onPressed: () => setState(() => _keyboard = !_keyboard),
+                        ),
                       if (_input.text.isNotEmpty)
                         IconButton(
                           tooltip: 'Clear',
@@ -223,7 +229,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   onSubmitted: (_) => _generate(),
                 ),
                 if (keyboards.containsKey(_from))
-                  KeyboardToggle(
+                  KeyboardHint(
                     name: languageOf(_from).name,
                     open: onScreen,
                     onPressed: () => setState(() => _keyboard = !_keyboard),

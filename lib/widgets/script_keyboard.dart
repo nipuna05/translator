@@ -123,10 +123,31 @@ class ScriptKeyboard extends StatelessWidget {
   }
 }
 
-/// The button that opens and closes the on-screen keyboard of a text box. It
-/// names the language, so people can see that the keyboard is there.
-class KeyboardToggle extends StatelessWidget {
-  const KeyboardToggle({
+/// The keyboard icon inside a text box.
+class KeyboardIcon extends StatelessWidget {
+  const KeyboardIcon({
+    super.key,
+    required this.name,
+    required this.open,
+    required this.onPressed,
+  });
+
+  /// The language of the keyboard.
+  final String name;
+  final bool open;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: open ? 'Hide keyboard' : '$name keyboard',
+        icon: Icon(open ? Icons.keyboard_hide : Icons.keyboard),
+        onPressed: onPressed,
+      );
+}
+
+/// The clickable sentence under a text box that says the keyboard is there.
+class KeyboardHint extends StatelessWidget {
+  const KeyboardHint({
     super.key,
     required this.name,
     required this.open,
@@ -140,13 +161,15 @@ class KeyboardToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: FilledButton.tonalIcon(
-            icon: Icon(open ? Icons.keyboard_hide : Icons.keyboard),
-            label: Text(open ? 'Hide $name keyboard' : '$name keyboard'),
-            onPressed: onPressed,
+        child: TextButton.icon(
+          icon: Icon(open ? Icons.keyboard_hide : Icons.touch_app),
+          label: Text(
+            open
+                ? 'Hide the $name keyboard'
+                : 'Click here to type with the $name virtual keyboard',
+            style: const TextStyle(decoration: TextDecoration.underline),
           ),
+          onPressed: onPressed,
         ),
       );
 }

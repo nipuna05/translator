@@ -18,7 +18,7 @@ Android, iOS and Windows.
   word. The voice comes from the device, so some languages may not have one.
 - Shows the translation, synonyms, word type (noun, verb …) and an example
   where one is known.
-- On-screen keyboard (a "Sinhala keyboard" button under the box) for Sinhala, Tamil and
+- On-screen keyboard (the keyboard icon in the box, or the link under it) for Sinhala, Tamil and
   other scripts, on the main screen and in the Add word form.
 - Add your own words from the input side or the output side, and correct any
   result.

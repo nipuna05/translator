@@ -234,7 +234,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(TranslatorApp(dictionary: dictionary));
-    await tester.tap(find.text('Sinhala keyboard'));
+    await tester.tap(find.text('Click here to type with the Sinhala virtual keyboard'));
     await tester.pump();
     await tester.tap(find.widgetWithText(OutlinedButton, 'ග'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'ස'));
